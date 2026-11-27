@@ -40,7 +40,9 @@ ButtonMouseArea {
     implicitWidth: vertical ? barThickness : occupiedIndicators.implicitWidth
     implicitHeight: vertical ? occupiedIndicators.implicitHeight : barThickness
 
-    property real specialBlur: (wsModel.specialWorkspaceActive && !containsMouse) ? 1 : 0
+    // Caelestia-style (11/27): while a special workspace is open the normal workspaces stay
+    // blurred, shrunk and dimmed under a list of the special workspaces, and can't be clicked
+    property real specialBlur: wsModel.specialWorkspaceActive ? 1 : 0
     Behavior on specialBlur {
         animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
     }
@@ -62,6 +64,8 @@ ButtonMouseArea {
     }
 
     onPressed: mouse => {
+        if (wsModel.specialWorkspaceActive)
+            return; // the special workspace list on top handles it
         if (mouse.button == Qt.LeftButton)
             switchWorkspaceToHovered();
         else if (mouse.button == Qt.RightButton)
@@ -70,6 +74,8 @@ ButtonMouseArea {
             toggleSpecial()
     }
     onWheel: event => {
+        if (wsModel.specialWorkspaceActive)
+            return;
         if (event.angleDelta.y < 0)
             Hyprland.dispatch(`hl.dsp.focus({workspace = "r+1"})`);
         else if (event.angleDelta.y > 0)
@@ -80,6 +86,7 @@ ButtonMouseArea {
     property bool previewReady: false
     readonly property int hoveredWorkspaceId: wsModel.getWorkspaceIdAt(hoverIndex)
     readonly property bool previewWanted: containsMouse && !vertical && !GlobalStates.overviewOpen
+        && !wsModel.specialWorkspaceActive
         && (Config.options?.bar.workspaces.previewOnHover ?? true)
         && hoverIndex >= 0 && hoverIndex < wsModel.shownCount
         && !!wsModel.occupied[hoverIndex] && hoveredWorkspaceId !== monitor?.activeWorkspace?.id
@@ -105,7 +112,8 @@ ButtonMouseArea {
         id: regularWorkspaces
         anchors.fill: parent
 
-        scale: 1 - 0.08 * root.specialBlur
+        scale: 1 - 0.2 * root.specialBlur
+        opacity: 1 - 0.5 * root.specialBlur
         layer.smooth: true
         layer.enabled: root.specialBlur > 0
         layer.effect: MultiEffect {
@@ -307,51 +315,91 @@ ButtonMouseArea {
         }
     }
 
-    FadeLoader {
-        anchors.centerIn: parent
-        shown: wsModel.specialWorkspaceActive
-        scale: 0.8 + 0.2 * root.specialBlur
+    /////////////////// Special workspaces (Caelestia style) ///////////////////
+    // Every special workspace of this output ("special", "special:<name>"), in sway's order.
+    // Caelestia's icons (shell barconfig.hpp specialWorkspaceIcons); others show their name.
+    readonly property var specialIcons: ({ "special": "star", "communication": "forum", "music": "music_cast", "todo": "checklist", "sysmon": "monitor_heart" })
+    readonly property var specialNames: Hyprland.swayWorkspaces
+        .filter(w => (w.name === "special" || w.name.startsWith("special:")) && (!root.monitor?.name || w.output === root.monitor.name))
+        .map(w => w.name === "special" ? "special" : w.name.slice(8))
+    readonly property string activeSpecialName: wsModel.specialWorkspaceActive ? wsModel.specialWorkspaceName : ""
+    function toggleSpecialNamed(name) {
+        // special-ws.sh: a name toggles that one; no name closes whichever special is open
+        Quickshell.execDetached(["bash", "-c", '"$HOME/.config/scroll/scripts/special-ws.sh" toggle "$@"', "special-ws", ...(name ? [name] : [])]);
+    }
 
+    FadeLoader {
+        anchors.fill: parent
+        shown: wsModel.specialWorkspaceActive
         opacity: root.specialBlur
         Behavior on opacity {} // Don't animate, as specialBlur is already animated
 
-        sourceComponent: Pill {
-            anchors.centerIn: parent
-            property real undirectionalWidth: root.activeWorkspaceSize
-            property real undirectionalLength: {
-                const base = root.workspaceButtonWidth * Math.min(1.35, wsModel.shownCount); // Who tf only configures only 2 workspaces shown anyway?
-                if (root.vertical)
-                    return base;
-                return specialWsText.implicitWidth + undirectionalWidth;
+        sourceComponent: Item {
+            // Caelestia's scrim: m3scrim at 20% on dark themes, none on light ones
+            Rectangle {
+                anchors.fill: parent
+                radius: Math.min(width, height) / 2
+                color: ColorUtils.transparentize(Appearance.m3colors.m3scrim, Appearance.m3colors.darkmode ? 0.8 : 1)
             }
-            color: Appearance.colors.colPrimary
 
-            implicitWidth: root.vertical ? undirectionalWidth : undirectionalLength
-            implicitHeight: root.vertical ? undirectionalLength : undirectionalWidth
-
-            // Scroll port: icon + name, so it's obvious you're on the special workspace
-            Row {
-                id: specialWsText
+            WorkspaceLayout {
+                id: specialList
                 anchors.centerIn: parent
-                spacing: 3
-                MaterialSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "stacks"
-                    fill: 1
-                    iconSize: root.specialTextSize * 1.5
-                    color: Appearance.colors.colOnPrimary
-                }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !root.vertical
-                    text: wsModel.specialWorkspaceName
-                    color: Appearance.colors.colOnPrimary
-                    font.pixelSize: root.specialTextSize
+                scale: 0.5 + 0.5 * root.specialBlur
+
+                Repeater {
+                    model: root.specialNames
+                    delegate: Item {
+                        id: specialItem
+                        required property string modelData
+                        readonly property bool active: modelData === root.activeSpecialName
+                        readonly property string icon: root.specialIcons[modelData] ?? ""
+                        implicitWidth: root.workspaceButtonWidth
+                        implicitHeight: root.workspaceButtonWidth
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: root.activeWorkspaceSize
+                            height: root.activeWorkspaceSize
+                            radius: width / 2
+                            color: Appearance.colors.colPrimary
+                            opacity: specialItem.active ? 1 : 0
+                            Behavior on opacity {
+                                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                            }
+                        }
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            visible: specialItem.icon !== ""
+                            text: specialItem.icon
+                            fill: specialItem.active ? 1 : 0
+                            iconSize: root.specialTextSize * 1.5
+                            color: specialItem.active ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                        }
+                        StyledText {
+                            anchors.centerIn: parent
+                            visible: specialItem.icon === ""
+                            text: specialItem.modelData
+                            font.pixelSize: root.specialTextSize
+                            color: specialItem.active ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                        }
+                    }
                 }
             }
 
-            Behavior on undirectionalLength {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+            // Takes every click on the widget while a special is open: an item toggles that
+            // special workspace, anywhere else closes the open one (like Caelestia's bar)
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton
+                hoverEnabled: true
+                onClicked: mouse => {
+                    const p = mapToItem(specialList, mouse.x, mouse.y);
+                    const item = specialList.childAt(p.x, p.y);
+                    const name = item?.modelData ?? "";
+                    root.toggleSpecialNamed(mouse.button === Qt.LeftButton ? name : "");
+                }
+                onWheel: wheel => wheel.accepted = true
             }
         }
     }
