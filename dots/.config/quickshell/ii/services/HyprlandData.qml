@@ -55,8 +55,14 @@ Singleton {
         return root.windowList.filter(win => win.workspace.id === workspace);
     }
 
-    function biggestWindowForWorkspace(workspaceId) {
-        const windowsInThisWorkspace = root.windowList.filter(w => w.workspace.id == workspaceId);
+    // mango's tags are per monitor: there `monitorId` (compat monitor id) narrows the
+    // search to one monitor. Scroll's workspaces are global, so it's ignored there.
+    function onMonitor(win, monitorId) {
+        return !Hyprland.isMango || monitorId === undefined || monitorId === null || win.monitor === monitorId;
+    }
+
+    function biggestWindowForWorkspace(workspaceId, monitorId) {
+        const windowsInThisWorkspace = root.windowList.filter(w => w.workspace.id == workspaceId && root.onMonitor(w, monitorId));
         return windowsInThisWorkspace.reduce((maxWin, win) => {
             const maxArea = (maxWin?.size?.[0] ?? 0) * (maxWin?.size?.[1] ?? 0);
             const winArea = (win?.size?.[0] ?? 0) * (win?.size?.[1] ?? 0);

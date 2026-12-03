@@ -35,7 +35,7 @@ LazyLoader {
         readonly property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
         readonly property real factor: root.previewWidth / (monitorData?.width ?? 1920)
         readonly property real previewHeight: (monitorData?.height ?? 1080) * factor
-        readonly property var windows: HyprlandData.windowList.filter(w => w.workspace?.id === root.workspaceId)
+        readonly property var windows: HyprlandData.windowList.filter(w => w.workspace?.id === root.workspaceId && HyprlandData.onMonitor(w, root.monitor?.id))
 
         anchors.left: true
         anchors.top: !Config.options.bar.bottom

@@ -181,7 +181,8 @@ Item {
                             const address = HyprlandData.addressForToplevel(toplevel)
                             var win = windowByAddress[address]
                             const inWorkspaceGroup = (root.workspaceGroup * root.workspacesShown < win?.workspace?.id && win?.workspace?.id <= (root.workspaceGroup + 1) * root.workspacesShown)
-                            return inWorkspaceGroup;
+                            // mango: tags are per monitor, so only this monitor's windows
+                            return inWorkspaceGroup && !!win && HyprlandData.onMonitor(win, root.monitor?.id);
                         })
                     }
                 }

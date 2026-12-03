@@ -191,11 +191,16 @@ Singleton {
             I3.dispatch(`[con_id=${id}] ${swayCmd}`);
     }
 
-    function focusWorkspace(num) {
-        if (root.isMango)
-            Mango.dispatch(`view,${num}`);
-        else
+    // outputName (mango only): show the tag on that monitor (tags are per monitor there)
+    function focusWorkspace(num, outputName) {
+        if (root.isMango) {
+            if (outputName && outputName !== Mango.focusedMonitor?.name)
+                Mango.dispatch(`viewcrossmon,${num},${outputName}`);
+            else
+                Mango.dispatch(`view,${num}`);
+        } else {
             I3.dispatch(`workspace number ${num}`);
+        }
     }
 
     function reloadCompositor() {
