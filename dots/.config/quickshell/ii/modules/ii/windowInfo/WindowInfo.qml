@@ -8,7 +8,6 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.I3
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -16,7 +15,7 @@ import qs.modules.compat
 
 /**
  * Window info panel (idea from caelestia-shell's windowinfo): live preview of a
- * window, its details from Scroll's tree, and actions (float/tile, fullscreen,
+ * window, its details from the compositor (Scroll's tree / mango's clients), and actions (float/tile, fullscreen,
  * sticky, move to workspace, close).
  * Opened by right-clicking the window title in the bar, or:
  *   qs -c ii ipc call windowInfo toggle
@@ -54,10 +53,11 @@ Scope {
         else
             root.open(address);
     }
-    function run(cmd: string): void {
+    // action: float | fullscreen | sticky | kill | move (to workspace `arg`), see Hyprland.windowAction
+    function run(action, arg) {
         if (!root.client)
             return;
-        I3.dispatch(`[con_id=${root.client.conId}] ${cmd}`);
+        Hyprland.windowAction(root.client.conId, action, arg);
         HyprlandData.updateAll();
     }
 
@@ -261,18 +261,18 @@ Scope {
                             ActionButton {
                                 symbol: root.client?.floating ? "grid_view" : "picture_in_picture_center"
                                 caption: root.client?.floating ? Translation.tr("Tile") : Translation.tr("Float")
-                                onClicked: root.run("floating toggle")
+                                onClicked: root.run("float")
                             }
                             ActionButton {
                                 symbol: (root.client?.fullscreen ?? 0) > 0 ? "fullscreen_exit" : "fullscreen"
                                 caption: Translation.tr("Fullscreen")
-                                onClicked: root.run("fullscreen toggle")
+                                onClicked: root.run("fullscreen")
                             }
                             ActionButton {
                                 visible: root.client?.floating ?? false
                                 symbol: "keep"
                                 caption: root.client?.pinned ? Translation.tr("Unstick") : Translation.tr("Stick")
-                                onClicked: root.run("sticky toggle")
+                                onClicked: root.run("sticky")
                             }
                             ActionButton {
                                 symbol: "close"
@@ -296,7 +296,7 @@ Scope {
                             rowSpacing: 4
                             columnSpacing: 4
                             Repeater {
-                                model: 10
+                                model: Hyprland.workspaceCount > 0 ? Math.min(10, Hyprland.workspaceCount) : 10
                                 delegate: RippleButton {
                                     id: wsButton
                                     required property int index
@@ -310,8 +310,8 @@ Scope {
                                     onClicked: {
                                         if (wsButton.current)
                                             return;
-                                        root.run(`move container to workspace number ${wsNum}`);
-                                        I3.dispatch(`workspace number ${wsNum}`);
+                                        root.run("move", wsNum);
+                                        Hyprland.focusWorkspace(wsNum);
                                     }
                                     contentItem: StyledText {
                                         horizontalAlignment: Text.AlignHCenter

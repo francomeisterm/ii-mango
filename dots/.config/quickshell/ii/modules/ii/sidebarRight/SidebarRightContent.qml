@@ -6,7 +6,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.I3
 import Quickshell.Bluetooth
 import qs.modules.compat
 
@@ -284,11 +283,11 @@ Item {
                 toggled: false
                 buttonIcon: "restart_alt"
                 onClicked: {
-                    I3.dispatch("reload")
+                    Hyprland.reloadCompositor();
                     Quickshell.reload(true);
                 }
                 StyledToolTip {
-                    text: Translation.tr("Reload Scroll & Quickshell")
+                    text: Translation.tr("Reload %1 & Quickshell").arg(Hyprland.compositorName)
                 }
             }
             QuickToggleButton {

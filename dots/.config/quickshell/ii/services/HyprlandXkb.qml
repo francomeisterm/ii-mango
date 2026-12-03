@@ -76,7 +76,7 @@ Singleton {
     // looked up from base.lst by updateLayoutCode()), refreshed on "input" events.
     Process {
         id: fetchLayoutsProc
-        running: true
+        running: !Hyprland.isMango
         command: ["sh", "-c", 'scrollmsg -s "${SWAYSOCK:-$SCROLLSOCK}" -r -t get_inputs']
 
         stdout: StdioCollector {
@@ -109,4 +109,24 @@ Singleton {
                 fetchLayoutsProc.running = true;
         }
     }
+
+    // mango: the active layout's xkb name comes with every all-monitors update, the
+    // configured layouts from xkb_rules_layout in its config
+    function _updateFromMango() {
+        if (!Hyprland.isMango)
+            return;
+        root.layoutCodes = Mango.xkbLayouts;
+        const name = Mango.keyboardLayout;
+        if (name.length > 0 && root.currentLayoutName !== name) {
+            root.currentLayoutName = name;
+            if (root.layoutCodes.length > 1)
+                Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
+        }
+    }
+    Connections {
+        target: Hyprland.isMango ? Mango : null
+        function onKeyboardLayoutChanged() { root._updateFromMango(); }
+        function onXkbLayoutsChanged() { root._updateFromMango(); }
+    }
+    Component.onCompleted: root._updateFromMango()
 }

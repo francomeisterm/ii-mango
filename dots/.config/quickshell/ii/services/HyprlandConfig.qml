@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.I3
+import qs.modules.compat
 
 /**
  * Scroll port of upstream's "Configs Hyprland" service.
@@ -14,6 +15,7 @@ import Quickshell.I3
  * Keys with no Scroll equivalent are remembered (so toggles show the right state) but
  * otherwise ignored. Resetting a key that changed something runs `reload`, which
  * restores ~/.config/scroll/config, then re-applies the remaining overrides.
+ * Under mango the keys become `setoption` dispatches and the reset is `reload_config`.
  */
 Singleton {
     id: root
@@ -53,6 +55,35 @@ Singleton {
         }
     }
 
+    // mango: Hyprland key -> list of "setoption,<key>,<value>" dispatches
+    function translateMango(key, value) {
+        const b = root._bool(value) ? 1 : 0;
+        switch (key) {
+        case "general:gaps_in":
+            return [`setoption,gap_inner_horizontal,${parseInt(value)}`, `setoption,gap_inner_vertical,${parseInt(value)}`];
+        case "general:gaps_out":
+            return [`setoption,gap_outer_horizontal,${parseInt(value)}`, `setoption,gap_outer_vertical,${parseInt(value)}`];
+        case "general:border_size":
+            return [`setoption,border_px,${parseInt(value)}`];
+        case "decoration:rounding":
+            return [`setoption,border_radius,${parseInt(value)}`];
+        case "decoration:blur:enabled":
+            return [`setoption,blur,${b}`];
+        case "decoration:shadow:enabled":
+            return [`setoption,shadows,${b}`];
+        case "animations:enabled":
+            return [`setoption,animations,${b}`];
+        case "general:allow_tearing":
+            return [`setoption,allow_tearing,${b}`];
+        default:
+            return [];
+        }
+    }
+
+    function _changes(key, value) {
+        return Hyprland.isMango ? root.translateMango(key, value).length > 0 : root.translate(key, value).length > 0;
+    }
+
     function valueOf(key) {
         return (key in root.overrides) ? root.overrides[key] : (root.defaults[key] ?? null);
     }
@@ -62,6 +93,11 @@ Singleton {
     }
 
     function _apply(entries) {
+        if (Hyprland.isMango) {
+            for (let key in entries)
+                root.translateMango(key, entries[key]).forEach(d => Mango.dispatch(d));
+            return;
+        }
         const cmds = [];
         for (let key in entries) {
             const c = root.translate(key, entries[key]);
@@ -95,13 +131,13 @@ Singleton {
         let next = Object.assign({}, root.overrides);
         let needReload = false;
         for (let i = 0; i < keys.length; i++) {
-            if (keys[i] in next && root.translate(keys[i], next[keys[i]]).length > 0)
+            if (keys[i] in next && root._changes(keys[i], next[keys[i]]))
                 needReload = true;
             delete next[keys[i]];
         }
         root.overrides = next;
         if (needReload) {
-            I3.dispatch("reload");
+            Hyprland.reloadCompositor();
             reapplyTimer.restart();
         } else {
             root.reloaded();

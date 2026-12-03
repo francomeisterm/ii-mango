@@ -13,6 +13,8 @@ import qs.modules.compat
  *
  * Window "address" is "0x" + the sway con id in hex, so the compat dispatcher can
  * turn "address:0x.." back into [con_id=..].
+ * Under mango the compat singleton synthesizes the same sway-shaped snapshots from
+ * mango's IPC (con id = mango client id, named scratchpads = "special:<name>").
  */
 Singleton {
     id: root
@@ -93,7 +95,8 @@ Singleton {
                 // (~/.config/scroll/scripts/special-ws.sh); the bar pill shows <name>
                 specialWorkspace: cur?.name === "special" ? { id: -98, name: "special:special" }
                     : (cur?.name ?? "").startsWith("special:") ? { id: -98, name: cur.name } : { id: 0, name: "" },
-                hdr: o.hdr ?? false
+                hdr: o.hdr ?? false,
+                sdrNits: o.sdr_nits ?? null
             };
         });
         const monIdByName = {};

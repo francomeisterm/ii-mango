@@ -16,6 +16,10 @@ import qs.modules.compat
  * Category = the nearest preceding "### Heading" comment. Text = a "#! text" comment
  * directly above the bindsym if there is one, otherwise a cleaned-up command.
  * Files pulled in with `include` are read too (get_config returns the main file only).
+ *
+ * Under mango the binds come from mango's config (parsed by the compat Mango singleton,
+ * with source= files inlined): `bind[flags]=MODS,KEY,FUNC,ARGS`, same "### Category" and
+ * "#! text" comments. Release binds (bindr) and binds of other key_modes are left out.
  */
 Singleton {
     id: root
@@ -26,7 +30,7 @@ Singleton {
     readonly property var modBits: ({
         "shift": 1, "lock": 2, "caps": 2, "ctrl": 4, "control": 4,
         "alt": 8, "mod1": 8, "mod2": 16, "mod3": 32,
-        "mod4": 64, "super": 64, "mod5": 128
+        "mod4": 64, "super": 64, "logo": 64, "mod5": 128
     })
 
     function describe(cmd) {
@@ -90,6 +94,53 @@ Singleton {
         return binds;
     }
 
+    function _setKeybinds(list) {
+        root.keybinds = list;
+        var groups = [];
+        for (var i = 0; i < list.length; i++) {
+            var bind = list[i].description;
+            var group = bind.substring(0, bind.indexOf(":"));
+            if (!groups.includes(group) && group.length > 0)
+                groups.push(group);
+        }
+        root.keybindCategories = groups;
+    }
+
+    function fromMango(binds) {
+        return binds.filter(b => !b.flags.includes("r") && (b.mode === "default" || b.mode === "common")).map(b => {
+            let modmask = 0;
+            b.mods.forEach(p => modmask |= (root.modBits[p] ?? 0));
+            const text = b.desc;
+            return {
+                key: b.key,
+                modmask: modmask,
+                description: text.length === 0 ? "" : (b.category.length > 0 ? `${b.category}: ${text}` : text),
+                dispatcher: b.func,
+                arg: b.args
+            };
+        });
+    }
+
+    // Re-read mango's config whenever the cheatsheet opens (mango has no reload event)
+    function reload() {
+        if (Hyprland.isMango)
+            Mango.reloadConfig();
+        else
+            getKeybinds.running = true;
+    }
+
+    Component.onCompleted: {
+        if (Hyprland.isMango)
+            root._setKeybinds(root.fromMango(Mango.binds));
+    }
+
+    Connections {
+        target: Hyprland.isMango ? Mango : null
+        function onBindsChanged() {
+            root._setKeybinds(root.fromMango(Mango.binds));
+        }
+    }
+
     Connections {
         target: Hyprland
         function onRawEvent(event) {
@@ -100,22 +151,14 @@ Singleton {
 
     Process {
         id: getKeybinds
-        running: true
+        running: !Hyprland.isMango
         // Main config from IPC, then every `include` file it names (get_config has the main file only)
         command: ["sh", "-c", 'cfg="$(scrollmsg -s "${SWAYSOCK:-$SCROLLSOCK}" -r -t get_config | jq -r .config)"; printf "%s\\n" "$cfg"; printf "%s\\n" "$cfg" | sed -nE "s/^[[:space:]]*include[[:space:]]+//p" | while read -r f; do f="${f/#\\~/$HOME}"; case "$f" in /*) ;; *) f="$HOME/.config/scroll/$f" ;; esac; cat "$f" 2>/dev/null; done']
 
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.keybinds = root.parse(text);
-                    var groups = [];
-                    for (var i = 0; i < root.keybinds.length; i++) {
-                        var bind = root.keybinds[i].description;
-                        var group = bind.substring(0, bind.indexOf(":"));
-                        if (!groups.includes(group) && group.length > 0)
-                            groups.push(group);
-                    }
-                    root.keybindCategories = groups;
+                    root._setKeybinds(root.parse(text));
                 } catch (e) {
                     console.error("[CheatsheetKeybinds] Error parsing keybinds:", e);
                 }

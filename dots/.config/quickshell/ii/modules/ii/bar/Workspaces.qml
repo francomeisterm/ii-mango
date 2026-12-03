@@ -317,15 +317,14 @@ ButtonMouseArea {
 
     /////////////////// Special workspaces (Caelestia style) ///////////////////
     // Every special workspace of this output ("special", "special:<name>"), in sway's order.
+    // Under mango: the named scratchpads (running ones) and mango's special tag.
     // Caelestia's icons (shell barconfig.hpp specialWorkspaceIcons); others show their name.
-    readonly property var specialIcons: ({ "special": "star", "communication": "forum", "music": "music_cast", "todo": "checklist", "sysmon": "monitor_heart" })
-    readonly property var specialNames: Hyprland.swayWorkspaces
-        .filter(w => (w.name === "special" || w.name.startsWith("special:")) && (!root.monitor?.name || w.output === root.monitor.name))
-        .map(w => w.name === "special" ? "special" : w.name.slice(8))
+    readonly property var specialIcons: ({ "special": "star", "communication": "forum", "music": "music_cast", "todo": "checklist", "sysmon": "monitor_heart", "dropterm": "terminal" })
+    readonly property var specialNames: Hyprland.specialNamesFor(root.monitor?.name ?? "")
     readonly property string activeSpecialName: wsModel.specialWorkspaceActive ? wsModel.specialWorkspaceName : ""
     function toggleSpecialNamed(name) {
-        // special-ws.sh: a name toggles that one; no name closes whichever special is open
-        Quickshell.execDetached(["bash", "-c", '"$HOME/.config/scroll/scripts/special-ws.sh" toggle "$@"', "special-ws", ...(name ? [name] : [])]);
+        // A name toggles that one; no name closes whichever special is open
+        Hyprland.toggleSpecialNamed(name, root.monitor?.name ?? "");
     }
 
     FadeLoader {
