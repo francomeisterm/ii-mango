@@ -1,20 +1,61 @@
 #!/bin/bash
-# Start/restart the Scroll session's shell: illogical-impulse (ii, ~/Projects/ii-scroll).
+# Start/restart the Scroll or mango session's shell: illogical-impulse (ii, ~/Projects/ii-scroll).
 # DMS (dux-shell) was removed 11/9; only its greeter (dux-greeter-bin) is kept.
-#   shell-switch ii         re-point ~/.config/scroll/shell.conf at shell-ii.conf
+# The compositor is picked by its live IPC socket, Scroll first (like scroll-sdr-nits), and
+# qs gets only that compositor's socket variables: ii (modules/compat) uses mango whenever
+# MANGO_INSTANCE_SIGNATURE is set, so a stale one must not reach it.
+#   shell-switch ii         re-point ~/.config/scroll/shell.conf at shell-ii.conf (Scroll only)
 #   shell-switch --live     stop the running shell and start it again now
-#   shell-switch --start    used by ~/.config/scroll/autostart at login
+#   shell-switch --start    used by ~/.config/scroll/autostart (or mango's exec_once) at login
 #   shell-switch --restart-ii   restart only ii (Ctrl+Super+R)
 #   shell-switch --restart-idle restart only ii's swayidle (idle timeouts)
+#   shell-switch --dpms off|on  all outputs off/on (swayidle's screen-off timeout)
 #   shell-switch            print the current choice
 set -u
 dir="$HOME/.config/scroll"
 current() { echo ii; }
+self=$(readlink -f "$0")
+
+is_mango() {
+    local s=${SCROLLSOCK:-${SWAYSOCK:-}}
+    [[ ! ( -n $s && -S $s ) && -n ${MANGO_INSTANCE_SIGNATURE:-} && -S $MANGO_INSTANCE_SIGNATURE ]]
+}
+
+# Drop the other compositor's IPC variables (a stale one in the user environment
+# would otherwise flip ii's backend)
+qs_env() {
+    if is_mango; then
+        echo -u SWAYSOCK -u SCROLLSOCK -u I3SOCK
+    else
+        echo -u MANGO_INSTANCE_SIGNATURE
+    fi
+}
+
+reload_compositor() {
+    if is_mango; then
+        mmsg dispatch reload_config >/dev/null
+    else
+        scrollmsg reload >/dev/null
+    fi
+}
+
+dpms() {
+    if is_mango; then
+        local fn=wakeup_monitor n
+        [[ $1 == off ]] && fn=sleep_monitor
+        for n in $(mmsg get all-monitors | jq -r '.monitors[].name'); do
+            mmsg dispatch "$fn,$n" >/dev/null
+        done
+    else
+        scrollmsg -s "${SWAYSOCK:-$SCROLLSOCK}" "output * power $1"
+    fi
+}
 
 start_ii_qs() {
     # ddcutil shim first: ii's brightness slider runs ddcutil, which the shim turns into
     # Scroll's sdr_nits while HDR is on. The venv holds ii's python (colors, region selector).
-    uwsm app -- env PATH="$HOME/.local/lib/noctalia-ddc-scroll:$PATH:$HOME/.spicetify" \
+    # shellcheck disable=SC2046
+    uwsm app -- env $(qs_env) PATH="$HOME/.local/lib/noctalia-ddc-scroll:$PATH:$HOME/.spicetify" \
         ILLOGICAL_IMPULSE_VIRTUAL_ENV="$HOME/.local/state/quickshell/.venv" qs -c ii &
 }
 
@@ -32,14 +73,13 @@ start_ii_idle() {
     # Idle: lock after 10 min, screen off after 15 min (back on at any input). No auto-suspend:
     # this desktop runs downloads, Sunshine streams and backups unattended.
     # Apps holding an idle inhibitor (video, fullscreen games via the steam_app rule) pause the timers.
-    local sock='scrollmsg -s "${SWAYSOCK:-$SCROLLSOCK}"'
     command -v swayidle >/dev/null && uwsm app -- swayidle -w \
         lock 'qs -c ii ipc call shortcut trigger lock' \
         before-sleep 'loginctl lock-session' \
         after-resume 'qs -c ii ipc call shortcut trigger lockFocus' \
         timeout 600 'loginctl lock-session' \
-        timeout 900 "$sock 'output * power off'" \
-            resume "$sock 'output * power on'" &
+        timeout 900 "'$self' --dpms off" \
+            resume "'$self' --dpms on" &
 }
 
 stop_all() {
@@ -80,7 +120,7 @@ case "${1:-}" in
         ;;
     --live)
         stop_all
-        scrollmsg reload >/dev/null
+        reload_compositor
         "start_$(current)"
         echo "now running: $(current)"
         ;;
@@ -112,9 +152,12 @@ case "${1:-}" in
     --start)
         "start_$(current)"
         ;;
+    --dpms)
+        dpms "${2:-on}"
+        ;;
     "")
         current
         ;;
     *)
-        echo "usage: shell-switch [ii|--live|--start|--restart-ii|--restart-idle]" >&2; exit 2 ;;
+        echo "usage: shell-switch [ii|--live|--start|--restart-ii|--restart-idle|--dpms off|on]" >&2; exit 2 ;;
 esac

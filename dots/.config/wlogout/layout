@@ -12,7 +12,7 @@
 }
 {
     "label" : "logout",
-    "action" : "uwsm stop || scrollmsg exit",
+    "action" : "uwsm stop || scrollmsg exit || mmsg dispatch quit",
     "text" : "logout",
     "keybind" : "e"
 }
