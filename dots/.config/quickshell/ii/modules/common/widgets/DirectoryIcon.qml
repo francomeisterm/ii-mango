@@ -15,17 +15,17 @@ StyledImage {
 
     source: {
         if (!fileModelData.fileIsDir)
-            return Quickshell.iconPath("application-x-zerosize");
+            return Quickshell.iconPath("application-x-zerosize", "image-missing");
 
         if ([Directories.documents, Directories.downloads, Directories.music, Directories.pictures, Directories.videos].some(dir => FileUtils.trimFileProtocol(dir) === fileModelData.filePath))
-            return Quickshell.iconPath(`folder-${fileModelData.fileName.toLowerCase()}`);
+            return Quickshell.iconPath(`folder-${fileModelData.fileName.toLowerCase()}`, "inode-directory");
 
-        return Quickshell.iconPath("inode-directory");
+        return Quickshell.iconPath("inode-directory", "image-missing");
     }
 
     onStatusChanged: {
         if (status === Image.Error)
-            source = Quickshell.iconPath("error");
+            source = Quickshell.iconPath("error", "image-missing");
     }
 
     Process {

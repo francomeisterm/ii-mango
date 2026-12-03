@@ -14,7 +14,12 @@ RippleButton {
     required property QsMenuEntry menuEntry
     property bool forceIconColumn: false
     property bool forceSpecialInteractionColumn: false
-    readonly property bool hasIcon: menuEntry.icon.length > 0
+    // Hide theme icons (image://icon/<name>) the current theme lacks
+    readonly property bool hasIcon: {
+        const icon = String(menuEntry.icon);
+        const name = icon.match(/^image:\/\/icon\/([^?]+)$/)?.[1];
+        return name ? Quickshell.iconPath(name, true) !== "" : icon.length > 0;
+    }
     readonly property bool hasSpecialInteraction: menuEntry.buttonType !== QsMenuButtonType.None
 
     signal dismiss()
@@ -97,7 +102,7 @@ RippleButton {
 
             Loader {
                 anchors.centerIn: parent
-                active: root.menuEntry.icon.length > 0
+                active: root.hasIcon
                 sourceComponent: IconImage {
                     asynchronous: false  // sync: off-thread QIcon loads race and crash Quickshell (upstream #1028/#979, 11/9)
                     source: root.menuEntry.icon

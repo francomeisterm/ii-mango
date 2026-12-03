@@ -264,6 +264,8 @@ RippleButton {
                     required property var modelData
                     property var iconType: modelData.iconType
                     property string iconName: modelData.iconName ?? ""
+                    // Desktop actions may name icons the current theme lacks
+                    property bool systemIconFound: iconType === LauncherSearchResult.IconType.System && iconName !== "" && Quickshell.iconPath(iconName, true) !== ""
                     implicitHeight: 34
                     implicitWidth: 34
 
@@ -275,16 +277,16 @@ RippleButton {
                         anchors.centerIn: parent
                         Loader {
                             anchors.centerIn: parent
-                            active: actionButton.iconType === LauncherSearchResult.IconType.Material || actionButton.iconName === ""
+                            active: !actionButton.systemIconFound
                             sourceComponent: MaterialSymbol {
-                                text: actionButton.iconName || "video_settings"
+                                text: (actionButton.iconType === LauncherSearchResult.IconType.Material && actionButton.iconName) || "video_settings"
                                 font.pixelSize: Appearance.font.pixelSize.hugeass
                                 color: root.colForeground
                             }
                         }
                         Loader {
                             anchors.centerIn: parent
-                            active: actionButton.iconType === LauncherSearchResult.IconType.System && actionButton.iconName !== ""
+                            active: actionButton.systemIconFound
                             sourceComponent: IconImage {
                                 source: Quickshell.iconPath(actionButton.iconName)
                                 implicitSize: 20

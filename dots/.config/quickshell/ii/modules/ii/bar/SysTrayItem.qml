@@ -78,7 +78,12 @@ MouseArea {
     IconImage {
         id: trayIcon
         visible: !Config.options.tray.monochromeIcons
-        source: root.item.icon
+        // Theme names come as image://icon/<name>; ones with a custom path are left alone
+        source: {
+            const icon = String(root.item.icon);
+            const name = icon.match(/^image:\/\/icon\/([^?]+)$/)?.[1];
+            return name ? Quickshell.iconPath(name, "image-missing") : icon;
+        }
         anchors.centerIn: parent
         width: parent.width
         height: parent.height

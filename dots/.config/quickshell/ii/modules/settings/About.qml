@@ -20,7 +20,7 @@ ContentPage {
             Layout.bottomMargin: 10
             IconImage {
                 implicitSize: 80
-                source: Quickshell.iconPath(SystemInfo.logo)
+                source: Quickshell.iconPath(SystemInfo.logo, "image-missing")
             }
             ColumnLayout {
                 Layout.alignment: Qt.AlignVCenter
@@ -89,7 +89,7 @@ ContentPage {
             Layout.bottomMargin: 10
             IconImage {
                 implicitSize: 80
-                source: Quickshell.iconPath("illogical-impulse")
+                source: Quickshell.iconPath("illogical-impulse", "image-missing")
             }
             ColumnLayout {
                 Layout.alignment: Qt.AlignVCenter
