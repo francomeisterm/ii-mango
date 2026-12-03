@@ -322,8 +322,9 @@ Singleton {
         // Active tags (also when empty), and which special is open per monitor
         mons.forEach(m => {
             const act = activeTags[m.name];
-            // mango's special tag replaces the tagset (active_tags = []); overview = [0]
-            if ((m.active_tags ?? []).length === 0)
+            // mango's special tag replaces the tagset (active_tags = []); overview = [0].
+            // Only trust [] when something is on the special tag (it can't open empty).
+            if ((m.active_tags ?? []).length === 0 && Mango.clients.some(c => c.monitor === m.name && (c.tags ?? []).includes(0)))
                 wsFor(m.name, "special", -1).visible = true;
             const specialOpen = order.some(w => w.output === m.name && w.num === -1 && w.visible);
             act.forEach(t => {

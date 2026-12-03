@@ -215,6 +215,7 @@ Singleton {
 
     property var _queue: []
     property bool _busy: false
+    property var _current: null
 
     // `cmd` is "func,arg1,arg2"; clientId targets a window instead of the focused one
     function dispatch(cmd, clientId) {
@@ -230,6 +231,7 @@ Singleton {
             return;
         root._busy = true;
         const s = dispatchSocket.createObject(root, { line: root._queue.shift() });
+        root._current = s;
         dispatchTimeout.restart();
         s.connected = true;
     }
@@ -239,6 +241,9 @@ Singleton {
             return;
         s.finished = true;
         s.destroy();
+        if (root._current !== s)
+            return; // already given up on by the timeout
+        root._current = null;
         dispatchTimeout.stop();
         root._busy = false;
         root._pump();
@@ -279,6 +284,11 @@ Singleton {
         onTriggered: {
             // A connection that never answered; don't let it block the queue
             console.warn("[compat/Mango] dispatch timed out");
+            if (root._current) {
+                root._current.finished = true;
+                root._current.destroy();
+                root._current = null;
+            }
             root._busy = false;
             root._pump();
         }
