@@ -79,6 +79,9 @@ Item { // Window
     // their rounded-corner layer at the real window size instead of the thumbnail size
     property bool fullResolution: false
     property real dim: 0 // black overlay, mango's workspace_overview_unfocused_dim_opacity
+    property bool showIcon: true
+    property color frameColor: ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.88)
+    property real frameWidth: 1
     property real chromeOpacity: 1 // icon + overlay; faded while zoomed in so the cell looks like the desktop
     layer.enabled: true
     layer.textureSize: fullResolution
@@ -145,8 +148,20 @@ Item { // Window
             color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
                 hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
                 ColorUtils.transparentize(Appearance.colors.colLayer2)
-            border.color : ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.88)
-            border.width : 1
+        }
+
+        Rectangle { // Window border (not faded: it stands in for the compositor's own border)
+            x: root.clipLeft
+            y: root.clipTop
+            width: root.width
+            height: root.height
+            color: "transparent"
+            topLeftRadius: root.topLeftRadius
+            topRightRadius: root.topRightRadius
+            bottomRightRadius: root.bottomRightRadius
+            bottomLeftRadius: root.bottomLeftRadius
+            border.color: root.frameColor
+            border.width: root.frameWidth
         }
 
         Item { // fades the icon with the zoom (StyledImage animates its own opacity)
@@ -155,7 +170,7 @@ Item { // Window
             width: root.width
             height: root.height
             opacity: root.chromeOpacity
-            visible: opacity > 0
+            visible: opacity > 0 && root.showIcon
             StyledImage {
                 id: windowIcon
                 property real baseSize: Math.min(root.visibleWidth, root.visibleHeight)

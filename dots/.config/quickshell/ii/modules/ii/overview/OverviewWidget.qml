@@ -63,6 +63,19 @@ Item {
         workspaceImplicitWidth / root.scale, workspaceImplicitHeight / root.scale)
     // mango workspace_overview_unfocused_dim_opacity (~/.config/mango/look.conf)
     property real unfocusedDim: 0.2
+    // mango's look for the cells (12/04, ~/.config/mango/look.conf): each cell is a picture of the
+    // workspace (wallpaper + windows where they are), the active one framed in focus_color and the
+    // others in border_color (workspace_overview_border_width 2); windows keep their
+    // border_radius 18 / border_px 1 frame in focus_color (focused) or border_color.
+    readonly property color mangoFocusColor: "#89b4fa"
+    readonly property color mangoBorderColor: "#595959"
+    readonly property real mangoWindowRadius: 18
+    readonly property real mangoCellBorder: 2
+    readonly property string wallpaperSource: {
+        const bg = Config.options.background;
+        const isVideo = [".mp4", ".webm", ".mkv", ".avi", ".mov"].some(e => bg.wallpaperPath.endsWith(e));
+        return isVideo ? bg.thumbnailPath : bg.wallpaperPath;
+    }
 
     implicitWidth: overviewBackground.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: overviewBackground.implicitHeight + Appearance.sizes.elevationMargin * 2
@@ -140,8 +153,42 @@ Item {
                             topRightRadius: (workspaceAtRight && workspaceAtTop) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
                             bottomLeftRadius: (workspaceAtLeft && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
                             bottomRightRadius: (workspaceAtRight && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                            border.width: 2
-                            border.color: hoveredWhileDragging ? hoveredBorderColor : "transparent"
+
+                            Item { // The workspace's wallpaper, cropped like the desktop (mango-style cell)
+                                anchors.fill: parent
+                                opacity: workspace.workspaceValue === root.zoomWs ? root.zoomProgress : 1
+                                visible: root.wallpaperSource !== ""
+                                layer.enabled: true
+                                layer.effect: OpacityMask {
+                                    maskSource: Rectangle {
+                                        width: workspace.width
+                                        height: workspace.height
+                                        topLeftRadius: workspace.topLeftRadius
+                                        topRightRadius: workspace.topRightRadius
+                                        bottomLeftRadius: workspace.bottomLeftRadius
+                                        bottomRightRadius: workspace.bottomRightRadius
+                                    }
+                                }
+                                Image {
+                                    // The whole monitor, shifted by the reserved area the cell leaves out
+                                    x: -(root.monitorData?.reserved[0] ?? 0) * root.scale / (root.monitor?.scale ?? 1)
+                                    y: -(root.monitorData?.reserved[1] ?? 0) * root.scale / (root.monitor?.scale ?? 1)
+                                    width: (root.monitor?.width ?? 0) * root.scale / (root.monitor?.scale ?? 1)
+                                    height: (root.monitor?.height ?? 0) * root.scale / (root.monitor?.scale ?? 1)
+                                    source: root.wallpaperSource
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    smooth: true
+                                    mipmap: true
+                                    sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+                                }
+                                Rectangle { // mango's unfocused workspace dim (windows get theirs in OverviewWindow)
+                                    anchors.fill: parent
+                                    color: "black"
+                                    opacity: workspace.workspaceValue === root.effectiveActiveWorkspaceId ? 0 : root.unfocusedDim * root.zoomProgress
+                                }
+                            }
 
                             StyledText {
                                 anchors.centerIn: parent
@@ -222,6 +269,11 @@ Item {
                     opacity: (windowData?.monitor == root.monitor?.id ? 1 : 0.4) * (onZoomWs ? 1 : root.zoomProgress)
                     fullResolution: onZoomWs
                     chromeOpacity: onZoomWs ? root.zoomProgress : 1
+                    // mango: no app icon, just the window with its border
+                    showIcon: false
+                    frameColor: modelData?.activated ? root.mangoFocusColor : root.mangoBorderColor
+                    // 1 px on screen even while the zoom scales the zoomed workspace up
+                    frameWidth: onZoomWs ? 1 / (1 + (1 / root.scale - 1) * (1 - root.zoomProgress)) : 1
                     // mango's unfocused workspace dim, on the previews so the empty cells keep their look
                     dim: windowData?.workspace?.id === root.effectiveActiveWorkspaceId ? 0 : root.unfocusedDim * root.zoomProgress
                     scale: root.scale
@@ -242,7 +294,7 @@ Item {
                     property real yWithinWorkspaceWidget: initY - yOffset
 
                     // Radius
-                    property real minRadius: Appearance.rounding.small
+                    property real minRadius: root.mangoWindowRadius * root.scale
                     property bool workspaceAtLeft: workspaceColIndex === 0
                     property bool workspaceAtRight: workspaceColIndex === Config.options.overview.columns - 1
                     property bool workspaceAtTop: workspaceRowIndex === 0
@@ -337,6 +389,32 @@ Item {
                 }
             }
 
+            Repeater { // mango-style cell frames, over the windows like mango draws them
+                model: root.workspacesShown
+                delegate: Rectangle {
+                    required property int index
+                    readonly property int wsValue: root.workspaceGroup * root.workspacesShown + index + 1
+                    readonly property int rowIndex: getWsRow(wsValue)
+                    readonly property int colIndex: getWsColumn(wsValue)
+                    // A window dragged over this cell: mango's drop_color (0x89b4fa55)
+                    readonly property bool dropTarget: root.draggingFromWorkspace !== -1 && root.draggingTargetWorkspace === wsValue && root.draggingFromWorkspace !== wsValue
+                    x: (root.workspaceImplicitWidth + workspaceSpacing) * colIndex
+                    y: (root.workspaceImplicitHeight + workspaceSpacing) * rowIndex
+                    z: root.windowZ
+                    width: root.workspaceImplicitWidth
+                    height: root.workspaceImplicitHeight
+                    topLeftRadius: (colIndex === 0 && rowIndex === 0) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
+                    topRightRadius: (colIndex === Config.options.overview.columns - 1 && rowIndex === 0) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
+                    bottomLeftRadius: (colIndex === 0 && rowIndex === Config.options.overview.rows - 1) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
+                    bottomRightRadius: (colIndex === Config.options.overview.columns - 1 && rowIndex === Config.options.overview.rows - 1) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
+                    color: dropTarget ? ColorUtils.transparentize(root.mangoFocusColor, 0.67) : "transparent"
+                    border.width: root.mangoCellBorder
+                    border.color: dropTarget ? root.mangoFocusColor : root.mangoBorderColor
+                    opacity: root.zoomProgress
+                    visible: wsValue !== root.effectiveActiveWorkspaceId || dropTarget
+                }
+            }
+
             Rectangle { // Focused workspace indicator
                 id: focusedWorkspaceIndicator
                 opacity: root.zoomProgress
@@ -356,8 +434,8 @@ Item {
                 topRightRadius: (workspaceAtRight && workspaceAtTop) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
                 bottomLeftRadius: (workspaceAtLeft && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
                 bottomRightRadius: (workspaceAtRight && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                border.width: 2
-                border.color: root.activeBorderColor
+                border.width: root.mangoCellBorder
+                border.color: root.mangoFocusColor // mango focus_color
                 Behavior on x {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
