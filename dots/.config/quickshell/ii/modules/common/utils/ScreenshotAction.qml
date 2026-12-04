@@ -24,8 +24,7 @@ Singleton {
 
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
     property string fileUploadApiEndpoint: "https://uguu.se/upload" // dead (NXDOMAIN); only non-Lens engines still use it
-    // Sent with the direct Lens upload so it looks like the browser that opens the results.
-    readonly property string lensUserAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
+    readonly property string lensSearchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/images/lens-search.sh`)
 
     function getCommand(x, y, width, height, screenshotPath, action, saveDir = "") {
         // Set command for action
@@ -66,15 +65,12 @@ Singleton {
             case ScreenshotAction.Action.Search:
                 if (root.imageSearchEngineBaseUrl.includes("lens.google.com")) {
                     // uguu.se, the upload host for uploadbyurl, is gone (NXDOMAIN, 2026-12), so
-                    // Lens opened with no image. Post the crop straight to Lens instead and open
-                    // the results page it redirects to; no third-party host sees the image.
-                    // Bash variables are written $url, not ${url}: this is a JS template literal.
-                    const lensUpload = `curl -sS -m 30 -o /dev/null -w '%{redirect_url}' `
-                        + `-A '${root.lensUserAgent}' `
-                        + `-F 'encoded_image=@${StringUtils.shellSingleQuoteEscape(screenshotPath)};type=image/png' `
-                        + `"https://lens.google.com/v3/upload?ep=ccm&s=&st=$(date +%s%3N)"`
-                    return ["bash", "-c", `${cropInPlace} && url=$(${lensUpload}) && [ -n "$url" ] && xdg-open "$url" `
-                        + `|| notify-send -a 'Google Lens' 'Image search failed' 'Could not upload the screenshot to Google Lens'; `
+                    // Lens opened with no image. lens-search.sh has the browser post the crop to
+                    // Lens itself (a curl upload opens without the picture); no third-party host
+                    // sees the image. The crop is passed by path and deleted right after.
+                    const lensScript = StringUtils.shellSingleQuoteEscape(root.lensSearchScriptPath)
+                    return ["bash", "-c", `${cropInPlace} && bash '${lensScript}' '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' `
+                        + `|| notify-send -a 'Google Lens' 'Image search failed' 'Could not prepare the screenshot for Google Lens'; `
                         + `${cleanup}`]
                 }
                 return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
