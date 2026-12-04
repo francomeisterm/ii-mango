@@ -322,9 +322,13 @@ Singleton {
         // Active tags (also when empty), and which special is open per monitor
         mons.forEach(m => {
             const act = activeTags[m.name];
-            // mango's special tag replaces the tagset (active_tags = []); overview = [0].
-            // Only trust [] when something is on the special tag (it can't open empty).
-            if ((m.active_tags ?? []).length === 0 && Mango.clients.some(c => c.monitor === m.name && (c.tags ?? []).includes(0)))
+            // The hdr-effects mango build keeps the tag behind the special overlay in
+            // active_tags, so [] never shows up. Since 12/04 the monitor JSON has `special`
+            // (true for an empty special too, like Hyprland's). Older builds: the special is
+            // open when one of its windows is visible.
+            const specialShown = m.special !== undefined ? m.special
+                : Mango.clients.some(c => c.monitor === m.name && !c.is_namedscratchpad && (c.tags ?? []).includes(0) && c.is_visible);
+            if (specialShown)
                 wsFor(m.name, "special", -1).visible = true;
             const specialOpen = order.some(w => w.output === m.name && w.num === -1 && w.visible);
             act.forEach(t => {
