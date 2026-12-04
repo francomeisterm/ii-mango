@@ -27,13 +27,22 @@ Item { // Window
         const monitorHeight = monitorData.transform & 1 ? monitorData.width : monitorData.height;
         return (widgetHeight * monitorData.scale) / (monitorHeight * widgetMonitor.scale);
     }
-    property real initX: {
-        return Math.max((windowData?.at[0] - (monitorData?.x ?? 0) - monitorData?.reserved[0]) * widthRatio * root.scale, 0) + xOffset;
-    }
-
-    property real initY: {
-        return Math.max((windowData?.at[1] - (monitorData?.y ?? 0) - monitorData?.reserved[1]) * heightRatio * root.scale, 0) + yOffset;
-    }
+    // Where the window really is within its workspace cell (mango 12/04): may be negative or past
+    // the cell, e.g. scroller windows scrolled off screen. Upstream clamped to 0, which piled
+    // off-screen windows on top of the visible ones. Now the preview shows only the part that is
+    // on screen, so a cell looks like the workspace does (like mango's own overview).
+    readonly property real rawX: (windowData?.at[0] - (monitorData?.x ?? 0) - monitorData?.reserved[0]) * widthRatio * root.scale
+    readonly property real rawY: (windowData?.at[1] - (monitorData?.y ?? 0) - monitorData?.reserved[1]) * heightRatio * root.scale
+    property real cellWidth: 0 // 0 = don't clip on that axis
+    property real cellHeight: 0
+    readonly property real clipLeft: Math.max(0, -rawX)
+    readonly property real clipTop: Math.max(0, -rawY)
+    readonly property real clipRight: cellWidth > 0 ? Math.max(0, rawX + targetWindowWidth - cellWidth) : 0
+    readonly property real clipBottom: cellHeight > 0 ? Math.max(0, rawY + targetWindowHeight - cellHeight) : 0
+    readonly property real visibleWidth: Math.max(0, targetWindowWidth - clipLeft - clipRight)
+    readonly property real visibleHeight: Math.max(0, targetWindowHeight - clipTop - clipBottom)
+    property real initX: rawX + clipLeft + xOffset
+    property real initY: rawY + clipTop + yOffset
     property real xOffset: 0
     property real yOffset: 0
     property var widgetMonitor
@@ -50,14 +59,15 @@ Item { // Window
     property real xwaylandIndicatorToIconRatio: 0.35
     property real iconToWindowRatioCompact: 0.6
     property string iconPath: Quickshell.iconPath(AppSearch.guessIcon(windowData?.class), "image-missing")
-    property bool compactMode: Appearance.font.pixelSize.smaller * 4 > targetWindowHeight || Appearance.font.pixelSize.smaller * 4 > targetWindowWidth
+    property bool compactMode: Appearance.font.pixelSize.smaller * 4 > visibleHeight || Appearance.font.pixelSize.smaller * 4 > visibleWidth
 
     property bool indicateXWayland: windowData?.xwayland ?? false
 
     x: initX
     y: initY
-    width: targetWindowWidth
-    height: targetWindowHeight
+    width: visibleWidth
+    height: visibleHeight
+    visible: visibleWidth > 0 && visibleHeight > 0
     opacity: windowData.monitor == widgetMonitorId ? 1 : 0.4
 
     property real topLeftRadius
@@ -101,14 +111,21 @@ Item { // Window
 
     ScreencopyView {
         id: windowPreview
-        anchors.fill: parent
+        // The whole window, shifted so only its on-screen part falls inside (the layer clips)
+        x: -root.clipLeft
+        y: -root.clipTop
+        width: root.targetWindowWidth
+        height: root.targetWindowHeight
         // Not gated on overviewOpen: the preview has to stay up while the close zoom runs
         // (the overview Loader unloads these once the zoom is done)
         captureSource: root.toplevel
         live: true
 
         Rectangle {
-            anchors.fill: parent
+            x: root.clipLeft
+            y: root.clipTop
+            width: root.width
+            height: root.height
             color: "black"
             opacity: root.dim
             visible: opacity > 0
@@ -116,7 +133,10 @@ Item { // Window
 
         // Color overlay for interactions
         Rectangle {
-            anchors.fill: parent
+            x: root.clipLeft
+            y: root.clipTop
+            width: root.width
+            height: root.height
             opacity: root.chromeOpacity
             topLeftRadius: root.topLeftRadius
             topRightRadius: root.topRightRadius
@@ -130,12 +150,15 @@ Item { // Window
         }
 
         Item { // fades the icon with the zoom (StyledImage animates its own opacity)
-            anchors.fill: parent
+            x: root.clipLeft
+            y: root.clipTop
+            width: root.width
+            height: root.height
             opacity: root.chromeOpacity
             visible: opacity > 0
             StyledImage {
                 id: windowIcon
-                property real baseSize: Math.min(root.targetWindowWidth, root.targetWindowHeight)
+                property real baseSize: Math.min(root.visibleWidth, root.visibleHeight)
                 anchors {
                     top: root.centerIcons ? undefined : parent.top
                     left: root.centerIcons ? undefined : parent.left

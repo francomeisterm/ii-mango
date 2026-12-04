@@ -235,8 +235,11 @@ Item {
                     property int workspaceRowIndex: getWsRow(windowData?.workspace.id)
                     xOffset: (root.workspaceImplicitWidth + workspaceSpacing) * workspaceColIndex
                     yOffset: (root.workspaceImplicitHeight + workspaceSpacing) * workspaceRowIndex
-                    property real xWithinWorkspaceWidget: Math.max((windowData?.at[0] - (monitor?.x ?? 0) - monitorData?.reserved[0]) * root.scale, 0)
-                    property real yWithinWorkspaceWidget: Math.max((windowData?.at[1] - (monitor?.y ?? 0) - monitorData?.reserved[1]) * root.scale, 0)
+                    // Clip previews to their cell like the screen clips the windows (OverviewWindow)
+                    cellWidth: root.workspaceImplicitWidth
+                    cellHeight: root.workspaceImplicitHeight
+                    property real xWithinWorkspaceWidget: initX - xOffset
+                    property real yWithinWorkspaceWidget: initY - yOffset
 
                     // Radius
                     property real minRadius: Appearance.rounding.small
@@ -249,9 +252,9 @@ Item {
                     property bool workspaceAtBottomLeft: (workspaceAtLeft && workspaceAtBottom) 
                     property bool workspaceAtBottomRight: (workspaceAtRight && workspaceAtBottom) 
                     property real distanceFromLeftEdge: xWithinWorkspaceWidget
-                    property real distanceFromRightEdge: root.workspaceImplicitWidth - (xWithinWorkspaceWidget + targetWindowWidth)
+                    property real distanceFromRightEdge: root.workspaceImplicitWidth - (xWithinWorkspaceWidget + visibleWidth)
                     property real distanceFromTopEdge: yWithinWorkspaceWidget
-                    property real distanceFromBottomEdge: root.workspaceImplicitHeight - (yWithinWorkspaceWidget + targetWindowHeight)
+                    property real distanceFromBottomEdge: root.workspaceImplicitHeight - (yWithinWorkspaceWidget + visibleHeight)
                     property real distanceFromTopLeftCorner: Math.max(distanceFromLeftEdge, distanceFromTopEdge)
                     property real distanceFromTopRightCorner: Math.max(distanceFromRightEdge, distanceFromTopEdge)
                     property real distanceFromBottomLeftCorner: Math.max(distanceFromLeftEdge, distanceFromBottomEdge)
