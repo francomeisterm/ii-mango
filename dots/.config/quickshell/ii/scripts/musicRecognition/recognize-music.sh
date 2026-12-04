@@ -34,19 +34,29 @@ fi
 mkfifo "$FIFO"
 
 cleanup() {
+    [ -n "${TIMER_PID:-}" ] && { pkill -P "$TIMER_PID" 2>/dev/null; kill "$TIMER_PID" 2>/dev/null; } || true
     kill "$SONGREC_PID" 2>/dev/null || true
     wait "$SONGREC_PID" 2>/dev/null
     rm -f "$FIFO"
 }
 trap cleanup EXIT
 
+# On PipeWire, songrec (0.8.x, CPAL PipeWire backend) ignores --audio-device for the actual
+# stream and records from the default source: the mic, or EasyEffects' mic chain. It then
+# "listens" to the room and never matches. PIPEWIRE_NODE pins the stream to the device.
+PIPEWIRE_NODE="$AUDIO_DEVICE" \
 songrec listen --audio-device "$AUDIO_DEVICE" --request-interval "$INTERVAL" --json --disable-mpris > "$FIFO" &
 SONGREC_PID=$!
 
-( sleep "$TOTAL_DURATION" && kill "$SONGREC_PID" 2>/dev/null ) &
+# The timer must not hold our stdout: the shell reads it to EOF, so an inherited copy kept
+# a match from showing until the full timeout ran out.
+( sleep "$TOTAL_DURATION" && kill "$SONGREC_PID" 2>/dev/null ) >/dev/null 2>&1 &
+TIMER_PID=$!
 
 while IFS= read -r line; do
-    if echo "$line" | grep -q '"matches": \['; then
+    # songrec 0.8 prints compact JSON ("matches":[{...), older versions "matches": [.
+    # Require a non-empty list so a no-match line is never taken for a song.
+    if echo "$line" | grep -q '"matches": *\[ *{'; then
         echo "$line"
         exit 0
     fi
