@@ -47,6 +47,23 @@ Item {
     property int draggingFromWorkspace: -1
     property int draggingTargetWorkspace: -1
 
+    // mango-style zoom (12/04, see Overview.qml). zoomProgress: 0 = zoomCell fills zoomTarget
+    // (the screen), 1 = the normal grid. Everything but the zoomed workspace fades with it.
+    property real zoomProgress: 1
+    property int zoomTargetWs: -1 // set by a click, so closing zooms into the chosen workspace
+    readonly property int zoomWs: zoomTargetWs > 0 ? zoomTargetWs : effectiveActiveWorkspaceId
+    readonly property rect zoomCell: Qt.rect(
+        overviewBackground.x + windowSpace.x + (workspaceImplicitWidth + workspaceSpacing) * getWsColumn(zoomWs),
+        overviewBackground.y + windowSpace.y + (workspaceImplicitHeight + workspaceSpacing) * getWsRow(zoomWs),
+        workspaceImplicitWidth, workspaceImplicitHeight)
+    // The part of the screen a workspace cell stands for (minus reserved areas), logical px
+    readonly property rect zoomTarget: Qt.rect(
+        (monitorData?.reserved[0] ?? 0) / (monitor?.scale ?? 1),
+        (monitorData?.reserved[1] ?? 0) / (monitor?.scale ?? 1),
+        workspaceImplicitWidth / root.scale, workspaceImplicitHeight / root.scale)
+    // mango workspace_overview_unfocused_dim_opacity (~/.config/mango/look.conf)
+    property real unfocusedDim: 0.2
+
     implicitWidth: overviewBackground.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: overviewBackground.implicitHeight + Appearance.sizes.elevationMargin * 2
 
@@ -70,6 +87,7 @@ Item {
 
     StyledRectangularShadow {
         target: overviewBackground
+        opacity: root.zoomProgress
     }
     property alias blurTarget: overviewBackground // Scroll: for the overview's blur region
     Rectangle { // Background
@@ -81,7 +99,7 @@ Item {
         implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
         radius: root.largeWorkspaceRadius + padding
-        color: Appearance.colors.colBackgroundSurfaceContainer
+        color: ColorUtils.transparentize(Appearance.colors.colBackgroundSurfaceContainer, 1 - root.zoomProgress)
 
         Column { // Workspaces
             id: workspaceColumnLayout
@@ -111,7 +129,9 @@ Item {
 
                             implicitWidth: root.workspaceImplicitWidth
                             implicitHeight: root.workspaceImplicitHeight
-                            color: hoveredWhileDragging ? hoveredWorkspaceColor : defaultWorkspaceColor
+                            // The zoomed cell is see-through at the start, so it matches the desktop
+                            opacity: workspaceValue === root.zoomWs ? 1 : root.zoomProgress
+                            color: ColorUtils.transparentize(hoveredWhileDragging ? hoveredWorkspaceColor : defaultWorkspaceColor, 1 - root.zoomProgress)
                             property bool workspaceAtLeft: colIndex === 0
                             property bool workspaceAtRight: colIndex === Config.options.overview.columns - 1
                             property bool workspaceAtTop: row.index === 0
@@ -132,6 +152,7 @@ Item {
                                     family: Appearance.font.family.expressive
                                 }
                                 color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.8)
+                                opacity: root.zoomProgress
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -142,6 +163,7 @@ Item {
                                 acceptedButtons: Qt.LeftButton
                                 onPressed: {
                                     if (root.draggingTargetWorkspace === -1) {
+                                        root.zoomTargetWs = workspace.workspaceValue
                                         GlobalStates.overviewOpen = false
                                         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${workspace.workspaceValue} })`)
                                     }
@@ -194,6 +216,14 @@ Item {
                     property var address: HyprlandData.addressForToplevel(modelData)
                     toplevel: modelData
                     monitorData: this.monitor
+                    // Fade with the zoom unless on the zoomed workspace; that one renders at full
+                    // size so it stays sharp while it fills the screen
+                    readonly property bool onZoomWs: windowData?.workspace?.id === root.zoomWs
+                    opacity: (windowData?.monitor == root.monitor?.id ? 1 : 0.4) * (onZoomWs ? 1 : root.zoomProgress)
+                    fullResolution: onZoomWs
+                    chromeOpacity: onZoomWs ? root.zoomProgress : 1
+                    // mango's unfocused workspace dim, on the previews so the empty cells keep their look
+                    dim: windowData?.workspace?.id === root.effectiveActiveWorkspaceId ? 0 : root.unfocusedDim * root.zoomProgress
                     scale: root.scale
                     widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
                     windowData: windowByAddress[address]
@@ -285,6 +315,7 @@ Item {
                             if (!windowData) return;
 
                             if (event.button === Qt.LeftButton) {
+                                root.zoomTargetWs = windowData?.workspace?.id ?? -1
                                 GlobalStates.overviewOpen = false
                                 Hyprland.dispatch(`hl.dsp.focus({window = "address:${windowData.address}"})`)
                                 event.accepted = true
@@ -305,6 +336,7 @@ Item {
 
             Rectangle { // Focused workspace indicator
                 id: focusedWorkspaceIndicator
+                opacity: root.zoomProgress
                 property int rowIndex: getWsRow(root.effectiveActiveWorkspaceId)
                 property int colIndex: getWsColumn(root.effectiveActiveWorkspaceId)
                 x: (root.workspaceImplicitWidth + workspaceSpacing) * colIndex

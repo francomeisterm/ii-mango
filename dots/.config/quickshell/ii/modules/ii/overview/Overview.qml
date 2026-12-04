@@ -20,15 +20,53 @@ Scope {
         property string searchingText: ""
         readonly property var monitor: Hyprland.monitorFor(panelWindow.screen)
         property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
-        visible: GlobalStates.overviewOpen
+        // mango-style zoom (12/04): 0 = the focused workspace's cell fills the screen like the
+        // real desktop, 1 = the grid. Opening zooms out of the desktop into its cell, closing
+        // zooms the chosen workspace back to full screen. The window stays up until it's 0.
+        property real zoomProgress: 0
+        visible: GlobalStates.overviewOpen || zoomProgress > 0
+        // Where the zoomed cell sits on screen, in this window's coordinates. The panel is laid
+        // out in the area left by the bar's exclusive zone, so shift by what the bar takes.
+        readonly property var zoomItem: overviewLoader.item
+        readonly property real panelOffsetX: (Config.options.bar.vertical && !Config.options.bar.bottom) ? (screen.width - width) : 0
+        readonly property real panelOffsetY: (!Config.options.bar.vertical && !Config.options.bar.bottom) ? (screen.height - height) : 0
+        readonly property real zoomFull: zoomItem ? zoomItem.zoomTarget.width / Math.max(1, zoomItem.zoomCell.width) : 1
+        readonly property real zoomK: 1 + (zoomFull - 1) * (1 - zoomProgress)
+        readonly property real zoomTx: zoomItem ? (zoomItem.zoomTarget.x - panelOffsetX - (columnLayout.x + overviewLoader.x + zoomItem.zoomCell.x)) * (1 - zoomProgress) : 0
+        readonly property real zoomTy: zoomItem ? (zoomItem.zoomTarget.y - panelOffsetY - (columnLayout.y + overviewLoader.y + zoomItem.zoomCell.y)) * (1 - zoomProgress) : 0
+
+        NumberAnimation {
+            id: zoomAnim
+            target: panelWindow
+            property: "zoomProgress"
+            // ~/.config/mango: animation_duration_workspace_overview_open/close 260,
+            // curve 0.33,1,0.68,1 (the user's outCubic)
+            duration: 260
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.33, 1, 0.68, 1, 1, 1]
+        }
+        function zoomTo(to) {
+            zoomAnim.stop();
+            zoomAnim.from = panelWindow.zoomProgress;
+            zoomAnim.to = to;
+            zoomAnim.start();
+        }
+
+        // Dim the desktop behind, like mango's workspace overview backdrop
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: 0.3 * panelWindow.zoomProgress
+        }
 
         WlrLayershell.namespace: "quickshell:overview"
         // Scroll: blur behind the search box and the workspace overview (see BlurRegion)
+        // Only once the zoom has settled: regions follow item geometry, not the zoom transform
         BackgroundEffect.blurRegion: BlurRegion {
-            active: GlobalStates.overviewOpen
+            active: GlobalStates.overviewOpen && panelWindow.zoomProgress >= 1
             target: searchWidget.blurTarget
             BlurRegion {
-                active: GlobalStates.overviewOpen && overviewLoader.visible
+                active: GlobalStates.overviewOpen && panelWindow.zoomProgress >= 1 && overviewLoader.visible
                 target: overviewLoader.item?.blurTarget ?? null
             }
         }
@@ -51,10 +89,14 @@ Scope {
             target: GlobalStates
             function onOverviewOpenChanged() {
                 if (!GlobalStates.overviewOpen) {
+                    panelWindow.zoomTo(0);
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
                     GlobalFocusGrab.dismiss();
                 } else {
+                    // Reopened during the close zoom: zoom out of the active workspace again
+                    if (overviewLoader.item) overviewLoader.item.zoomTargetWs = -1;
+                    panelWindow.zoomTo(1);
                     if (!overviewScope.dontAutoCancelSearch) {
                         searchWidget.cancelSearch();
                     }
@@ -79,7 +121,7 @@ Scope {
 
         Column {
             id: columnLayout
-            visible: GlobalStates.overviewOpen
+            visible: panelWindow.visible
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -95,6 +137,7 @@ Scope {
             SearchWidget {
                 id: searchWidget
                 anchors.horizontalCenter: parent.horizontalCenter
+                opacity: panelWindow.zoomProgress
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText
                 }
@@ -103,10 +146,23 @@ Scope {
             Loader {
                 id: overviewLoader
                 anchors.horizontalCenter: parent.horizontalCenter
-                active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
+                active: panelWindow.visible && (Config?.options.overview.enable ?? true)
                 visible: (panelWindow.searchingText == "")
+                transform: [
+                    Scale {
+                        origin.x: panelWindow.zoomItem?.zoomCell.x ?? 0
+                        origin.y: panelWindow.zoomItem?.zoomCell.y ?? 0
+                        xScale: panelWindow.zoomK
+                        yScale: panelWindow.zoomK
+                    },
+                    Translate {
+                        x: panelWindow.zoomTx
+                        y: panelWindow.zoomTy
+                    }
+                ]
                 sourceComponent: OverviewWidget {
                     screen: panelWindow.screen
+                    zoomProgress: panelWindow.zoomProgress
                 }
             }
         }

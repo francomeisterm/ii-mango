@@ -65,7 +65,16 @@ Item { // Window
     property real bottomLeftRadius
     property real bottomRightRadius
 
+    // mango-style zoom (12/04): the zoomed workspace's windows grow to full screen, so render
+    // their rounded-corner layer at the real window size instead of the thumbnail size
+    property bool fullResolution: false
+    property real dim: 0 // black overlay, mango's workspace_overview_unfocused_dim_opacity
+    property real chromeOpacity: 1 // icon + overlay; faded while zoomed in so the cell looks like the desktop
     layer.enabled: true
+    layer.textureSize: fullResolution
+        ? Qt.size(Math.ceil(width / root.scale * (monitorData?.scale ?? 1)), Math.ceil(height / root.scale * (monitorData?.scale ?? 1)))
+        : Qt.size(0, 0)
+    layer.smooth: true
     layer.effect: OpacityMask {
         maskSource: Rectangle {
             width: root.width
@@ -93,12 +102,22 @@ Item { // Window
     ScreencopyView {
         id: windowPreview
         anchors.fill: parent
-        captureSource: GlobalStates.overviewOpen ? root.toplevel : null
+        // Not gated on overviewOpen: the preview has to stay up while the close zoom runs
+        // (the overview Loader unloads these once the zoom is done)
+        captureSource: root.toplevel
         live: true
+
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: root.dim
+            visible: opacity > 0
+        }
 
         // Color overlay for interactions
         Rectangle {
             anchors.fill: parent
+            opacity: root.chromeOpacity
             topLeftRadius: root.topLeftRadius
             topRightRadius: root.topRightRadius
             bottomRightRadius: root.bottomRightRadius
@@ -110,34 +129,39 @@ Item { // Window
             border.width : 1
         }
 
-        StyledImage {
-            id: windowIcon
-            property real baseSize: Math.min(root.targetWindowWidth, root.targetWindowHeight)
-            anchors {
-                top: root.centerIcons ? undefined : parent.top
-                left: root.centerIcons ? undefined : parent.left
-                centerIn: root.centerIcons ? parent : undefined
-                margins: baseSize * root.iconGapRatio
-            }
-            property var iconSize: {
-                // console.log("-=-=-", root.toplevel.title, "-=-=-")
-                // console.log("Target window size:", targetWindowWidth, targetWindowHeight)
-                // console.log("Icon ratio:", root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio)
-                // console.log("Scale:", root.monitorData.scale)
-                // console.log("Final:", Math.min(targetWindowWidth, targetWindowHeight) * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio) / root.monitorData.scale)
-                return baseSize * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio);
-            }
-            mipmap: true
-            Layout.alignment: Qt.AlignHCenter
-            source: root.iconPath
-            width: iconSize
-            height: iconSize
+        Item { // fades the icon with the zoom (StyledImage animates its own opacity)
+            anchors.fill: parent
+            opacity: root.chromeOpacity
+            visible: opacity > 0
+            StyledImage {
+                id: windowIcon
+                property real baseSize: Math.min(root.targetWindowWidth, root.targetWindowHeight)
+                anchors {
+                    top: root.centerIcons ? undefined : parent.top
+                    left: root.centerIcons ? undefined : parent.left
+                    centerIn: root.centerIcons ? parent : undefined
+                    margins: baseSize * root.iconGapRatio
+                }
+                property var iconSize: {
+                    // console.log("-=-=-", root.toplevel.title, "-=-=-")
+                    // console.log("Target window size:", targetWindowWidth, targetWindowHeight)
+                    // console.log("Icon ratio:", root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio)
+                    // console.log("Scale:", root.monitorData.scale)
+                    // console.log("Final:", Math.min(targetWindowWidth, targetWindowHeight) * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio) / root.monitorData.scale)
+                    return baseSize * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio);
+                }
+                mipmap: true
+                Layout.alignment: Qt.AlignHCenter
+                source: root.iconPath
+                width: iconSize
+                height: iconSize
 
-            Behavior on width {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-            }
-            Behavior on height {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                Behavior on width {
+                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                }
+                Behavior on height {
+                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                }
             }
         }
     }
