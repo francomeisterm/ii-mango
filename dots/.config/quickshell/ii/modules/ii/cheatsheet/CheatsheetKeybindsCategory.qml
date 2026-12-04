@@ -15,7 +15,7 @@ Column {
     required property string categoryName
     readonly property bool isCategorized: categoryName?.length > 0
     property int maxBindWidth: 0
-    property real columnSpacing: 40
+    property real columnSpacing: 28
     property real titleSpacing: 7
 
     // Excellent symbol explaination and source :
@@ -90,6 +90,7 @@ Column {
         "Delete": "Del",
         "Print": "PrtSc",
         "XF86MonBrightnessUp": "Brightness keys",
+        "XF86AudioMute": "Mute",
         // "Shift": "",
       },
       !!Config.options.cheatsheet.superKey ? {
@@ -233,7 +234,7 @@ Column {
                     id: commentText
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: parent.left
-                    width: Math.min(implicitWidth, 300)
+                    width: Math.min(implicitWidth, 250)
                     elide: Text.ElideRight
                     font.pixelSize: Config.options.cheatsheet.fontSize.comment || Appearance.font.pixelSize.smaller
                     text: root.transformDescription(bindLine.keyData, bindLine.categoryName)

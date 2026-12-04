@@ -11,8 +11,9 @@ import Quickshell
 Item {
     id: root
     property real padding: 4
-    implicitWidth: QsWindow?.window?.screen.width * 0.7 ?? 0
-    implicitHeight: QsWindow?.window?.screen.height * 0.7 ?? 0
+    // Wider and taller than upstream (0.7): mango's config has 8 categories, ~90 binds
+    implicitWidth: QsWindow?.window?.screen.width * 0.9 ?? 0
+    implicitHeight: QsWindow?.window?.screen.height * 0.8 ?? 0
 
     StyledFlickable {
         id: flickable
