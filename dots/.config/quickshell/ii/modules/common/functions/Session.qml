@@ -37,10 +37,12 @@ Singleton {
         }
     }
 
-    // mango: `uwsm stop`, else quit mango over its socket (mmsg may not be on PATH)
+    // mango: `uwsm stop` when the session is uwsm-managed, else quit mango over its socket
+    // (mmsg may not be on PATH). `uwsm stop` exits 0 even when no uwsm compositor runs, so
+    // check for its unit first; the native session (mango-session.target) has none.
     Process {
         id: logoutProc
-        command: ["bash", "-c", "uwsm stop"]
+        command: ["bash", "-c", "systemctl --user is-active --quiet 'wayland-wm@*.service' && uwsm stop"]
         onExited: (code, status) => {
             if (code !== 0)
                 Mango.dispatch("quit");
