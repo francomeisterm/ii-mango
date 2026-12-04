@@ -51,15 +51,22 @@ Singleton {
         "kitty-dropterm": "dropterm"
     })
 
+    // mango matches with PCRE2; JS has no inline flags, so a leading (?i) becomes the i flag
+    function _regex(pattern) {
+        const m = /^\(\?([a-z]+)\)/.exec(pattern);
+        const flags = m ? m[1].replace(/[^ims]/g, "") : "";
+        return new RegExp(m ? pattern.slice(m[0].length) : pattern, flags);
+    }
+
     function _unanchor(s) {
-        return (s ?? "").replace(/^\^/, "").replace(/\$$/, "");
+        return (s ?? "").replace(/^\(\?[a-z]+\)/, "").replace(/^\^/, "").replace(/\$$/, "");
     }
 
     function _matches(pattern, value) {
         if (!pattern || pattern === "none")
             return false;
         try {
-            return new RegExp(pattern).test(value ?? "");
+            return root._regex(pattern).test(value ?? "");
         } catch (e) {
             return pattern === value;
         }
@@ -131,6 +138,9 @@ Singleton {
                         mode: mode
                     };
                     binds.push(bind);
+                    const release = bind.flags.includes("r");
+                    if (release)
+                        bind.desc = "";
                     if (bind.func === "toggle_named_scratchpad") {
                         const a = parts.slice(3);
                         const appid = (a[0] ?? "").trim();
@@ -142,6 +152,10 @@ Singleton {
                             cmd: a.slice(2).join(",").trim()
                         });
                     }
+                    // Like the Scroll parser: release binds (Super tap) are left out of the
+                    // cheatsheet, so their "#!" text goes to the next bind (Super+Space)
+                    if (release)
+                        continue;
                 }
             }
             pendingDesc = "";
