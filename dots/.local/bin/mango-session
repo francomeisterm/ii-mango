@@ -1,0 +1,71 @@
+#!/bin/bash
+# Native mango session launcher (greeter entry "Mango", /usr/share/wayland-sessions/mango.desktop).
+# Does what `uwsm start` did for the mango session (12/04), without uwsm:
+#  1. builds the login environment: /etc/profile (greetd only gives a bare PAM env),
+#     environment.d (MESA_SHADER_CACHE_MAX_SIZE=12G), ~/.config/uwsm/env and env-mango
+#     (cursor, Qt, Electron, WLR_RENDERER=vulkan, ~/.local/bin on PATH);
+#  2. imports it into systemd --user and the dbus activation env BEFORE mango starts, because
+#     mango starts mango-session.target -> graphical-session.target at once, and those services
+#     (asus tweaker needs mmsg on PATH, portals, Sunshine) take the manager's env;
+#  3. runs mango with its output in the journal (journalctl --user -t mango);
+#  4. on exit, crash included, stops the session targets and puts the manager env back.
+#     Without that a crashed session leaves graphical-session.target active, and `uwsm start`
+#     (the Scroll session) then refuses to start.
+# The uwsm-managed mango entry was removed 12/04 (archived in ~/.config/mango/session/).
+
+[ -r /etc/profile ] && . /etc/profile
+while IFS= read -r kv; do
+    [[ $kv == *=* ]] && export "$kv"
+done < <(/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator 2>/dev/null)
+set -a
+. "$HOME/.config/uwsm/env"
+. "$HOME/.config/uwsm/env-mango"
+set +a
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=mango XDG_SESSION_DESKTOP=mango
+export DESKTOP_SESSION=${DESKTOP_SESSION:-mango}
+
+# Session variables for systemd/dbus. mango imports its own (DISPLAY, WAYLAND_DISPLAY,
+# XDG_CURRENT_DESKTOP, XDG_SESSION_TYPE, XCURSOR_*, MANGO_INSTANCE_SIGNATURE) itself.
+vars=(PATH XDG_DATA_DIRS WLR_RENDERER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME
+      ELECTRON_OZONE_PLATFORM_HINT XCURSOR_THEME XCURSOR_SIZE XDG_SESSION_TYPE
+      XDG_SESSION_DESKTOP XDG_CURRENT_DESKTOP DESKTOP_SESSION ROCM_PATH VSSCRIPT_PATH
+      DEBUGINFOD_URLS MESA_SHADER_CACHE_MAX_SIZE PAM_KWALLET5_LOGIN)
+set_vars=()
+for v in "${vars[@]}"; do [[ -n ${!v:-} ]] && set_vars+=("$v"); done
+mango_vars=(DISPLAY WAYLAND_DISPLAY MANGO_INSTANCE_SIGNATURE)
+
+# Values the manager had before, to restore them at exit (PATH must not end up unset).
+declare -A before=()
+while IFS= read -r line; do
+    name=${line%%=*}
+    for v in "${vars[@]}"; do [[ $name == "$v" ]] && before[$name]=$line; done
+done < <(systemctl --user show-environment 2>/dev/null)
+
+cleanup() {
+    trap - EXIT TERM HUP INT
+    [[ -n ${pid:-} ]] && kill -TERM "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+    # On a signal (reboot/poweroff, greetd ending the session) don't wait: the user manager
+    # may itself be shutting down. A normal logout waits so the next login starts clean.
+    if [[ -n ${on_signal:-} ]]; then
+        systemctl --user --no-block stop mango-session.target graphical-session.target 2>/dev/null
+    else
+        timeout 30 systemctl --user stop mango-session.target graphical-session.target 2>/dev/null
+    fi
+    systemctl --user unset-environment "${vars[@]}" "${mango_vars[@]}" 2>/dev/null
+    for name in "${!before[@]}"; do
+        ( eval "export ${before[$name]}" && systemctl --user import-environment "$name" ) 2>/dev/null
+    done
+}
+trap cleanup EXIT
+trap 'on_signal=1; exit 143' TERM HUP INT
+
+dbus-update-activation-environment --systemd "${set_vars[@]}"
+# gamescope-session leaves this empty in the manager, which hides every portal backend.
+systemctl --user unset-environment XDG_DESKTOP_PORTAL_DIR
+
+systemd-cat -t mango -- "$HOME/.local/bin/mango" "$@" &
+pid=$!
+wait "$pid"
+rc=$?
+pid=
+exit "$rc"
