@@ -143,7 +143,7 @@ These need a mango path before they work in this session:
 - **`monitor-hdr-auto`**: `scrollmsg -t get_tree` and `subscribe`. The mango replacements are `mmsg get all-clients` (appid/pid/is_focused) and `mmsg watch focusing-client` / `all-clients`.
 - **`jp-translate`**: `scrollmsg -t get_tree` for the window list. `mmsg get all-clients` has `foreign_toplevel_id`, x/y/width/height and `is_visible`. Without that path, the region picker falls back to having no window list.
 - **`sunshine-headless-prep`**: disables Sunshine's virtual input devices on the live desktop through `scrollmsg input … events disabled`. mango has no runtime input toggle. The nearest option is a `device_rule=name:libvirtualhid …,send_events_mode:1` behind a variable plus a reload.
-- **`~/.config/scroll/bin/shell-switch`**: mango-aware since 12/04 (deployed from ii-scroll `scroll` branch); used by both sessions for `--start`, `--restart-ii` (Ctrl+Super+R), `--restart-idle` and `--dpms`. Old copy: `shell-switch.bak-20261204`.
+- **`~/.local/bin/shell-switch`**: mango-aware since 12/04 (from ii-mango's `dots/.local/bin/shell-switch`); used by both sessions for `--start`, `--restart-ii` (Ctrl+Super+R), `--restart-idle` and `--dpms`. Old copy: `shell-switch.bak-20261204`.
 - **`~/.config/scroll/scripts/*`**: special-ws.sh, scratchpad-lock.sh, ii-settings-toggle.sh, dropterm. They are replaced here.
 
 These are not Scroll-specific: `headless-faugus`, `sunshine-headless-start` and the `swaymsg` half of `sunshine-headless-prep` target the headless sway instance (`/run/user/1000/sway-headless.sock`).
