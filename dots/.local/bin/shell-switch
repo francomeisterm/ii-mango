@@ -51,11 +51,11 @@ dpms() {
     fi
 }
 
-# Launch in a uwsm app scope in a uwsm session; mango's native session (no uwsm unit) gets
-# a plain background process instead. stop_all still finds those by argv.
-uwsm_session() { systemctl --user is-active --quiet 'wayland-wm@*.service'; }
+# Launch in a uwsm app scope. `uwsm app` works outside a uwsm-managed session too (mango's
+# native session uses it for $app, the scratchpads and autostart), so only a missing uwsm
+# falls back to a plain background process; stop_all still finds those by argv.
 app() {
-    if uwsm_session; then
+    if command -v uwsm >/dev/null; then
         uwsm app -- "$@"
     else
         "$@"
