@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Mango
+Comment=mangowm session without uwsm (~/.local/bin/mango-session, mango-session.target)
+Exec=/home/furansi/.local/bin/mango-session
+TryExec=/home/furansi/.local/bin/mango-session
+DesktopNames=mango;wlroots
+Type=Application
