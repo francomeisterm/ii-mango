@@ -414,7 +414,7 @@ Singleton {
                 urgent: w.urgent,
                 lastIpcObject: w,
                 toplevels: { values: winsByWs[w.num] ?? [] },
-                activate: function () { root.focusWorkspace(w.num); }
+                activate: function () { root.focusWorkspace(w.num, w.output); }
             };
         });
         mons.forEach(m => root._lastActive[m.name] = m.activeWorkspace);

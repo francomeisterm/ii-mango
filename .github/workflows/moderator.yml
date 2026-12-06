@@ -9,6 +9,8 @@ on:
 
 jobs:
   spam-detection:
+    # Upstream's issue moderation; don't run it on forks
+    if: github.repository == 'end-4/dots-hyprland'
     runs-on: ubuntu-latest
     permissions:
       issues: write

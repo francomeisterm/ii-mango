@@ -72,6 +72,23 @@ Singleton {
         }
     }
 
+    // Cut a whitespace-led " #..." comment that is not inside '...' or "..."
+    function _stripComment(line) {
+        let quote = "";
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (quote) {
+                if (ch === quote)
+                    quote = "";
+            } else if (ch === "\"" || ch === "'") {
+                quote = ch;
+            } else if (ch === "#" && i > 0 && /\s/.test(line[i - 1])) {
+                return line.slice(0, i).trimEnd();
+            }
+        }
+        return line;
+    }
+
     function aliasFor(key) {
         const k = root._unanchor(key);
         return root.scratchpadAliases[k.toLowerCase()] ?? k;
@@ -108,8 +125,8 @@ Singleton {
             }
             if (line.length === 0 || line.startsWith("#"))
                 continue;
-            // mango strips " #..." trailing comments (outside quotes); good enough here
-            const content = line.replace(/\s+#.*$/, "");
+            // mango strips " #..." trailing comments outside quotes, so a quoted "#fff" stays
+            const content = root._stripComment(line);
             const eq = content.indexOf("=");
             if (eq < 0) {
                 pendingDesc = "";

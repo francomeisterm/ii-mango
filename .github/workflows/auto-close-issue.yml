@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   detect-and-close:
+    # Upstream's issue moderation; don't run it on forks
+    if: github.repository == 'end-4/dots-hyprland'
     runs-on: ubuntu-latest
     steps:
       - name: Detect checked "ticked without reading" checkbox, comment, close and lock
