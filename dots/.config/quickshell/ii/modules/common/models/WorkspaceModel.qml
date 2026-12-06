@@ -40,8 +40,8 @@ NestableObject {
             length: root.shownCount
         }, (_, i) => {
             const thisWorkspaceId = getWorkspaceId(root.group, i);
-            // mango's tags are per monitor; Scroll's workspaces are global
-            return Hyprland.workspaces.values.some(ws => ws.id === thisWorkspaceId && (!Hyprland.isMango || ws.monitor?.name === root.monitor?.name));
+            // mango's tags are per monitor
+            return Hyprland.workspaces.values.some(ws => ws.id === thisWorkspaceId && ws.monitor?.name === root.monitor?.name);
         });
     }
 

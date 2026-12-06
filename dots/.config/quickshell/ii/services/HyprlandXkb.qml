@@ -72,49 +72,9 @@ Singleton {
         }
     }
 
-    // Scroll port: layouts come from sway IPC get_inputs (names, not codes; the code is
-    // looked up from base.lst by updateLayoutCode()), refreshed on "input" events.
-    Process {
-        id: fetchLayoutsProc
-        running: !Hyprland.isMango
-        command: ["sh", "-c", 'scrollmsg -s "${SWAYSOCK:-$SCROLLSOCK}" -r -t get_inputs']
-
-        stdout: StdioCollector {
-            id: devicesCollector
-            onStreamFinished: {
-                try {
-                    const inputs = JSON.parse(devicesCollector.text);
-                    const keyboards = inputs.filter(i => i.type === "keyboard" && (i.xkb_layout_names ?? []).length > 0);
-                    // Prefer a keyboard with several layouts, else the first one
-                    const kb = keyboards.find(k => k.xkb_layout_names.length > 1) ?? keyboards[0];
-                    if (!kb)
-                        return;
-                    root.layoutCodes = kb.xkb_layout_names;
-                    if (root.currentLayoutName !== kb.xkb_active_layout_name) {
-                        root.currentLayoutName = kb.xkb_active_layout_name ?? "";
-                        if (root.layoutCodes.length > 1)
-                            Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
-                    }
-                } catch (e) {
-                    console.warn("[HyprlandXkb] bad get_inputs output:", e);
-                }
-            }
-        }
-    }
-
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name === "input")
-                fetchLayoutsProc.running = true;
-        }
-    }
-
     // mango: the active layout's xkb name comes with every all-monitors update, the
     // configured layouts from xkb_rules_layout in its config
     function _updateFromMango() {
-        if (!Hyprland.isMango)
-            return;
         root.layoutCodes = Mango.xkbLayouts;
         const name = Mango.keyboardLayout;
         if (name.length > 0 && root.currentLayoutName !== name) {
@@ -124,7 +84,7 @@ Singleton {
         }
     }
     Connections {
-        target: Hyprland.isMango ? Mango : null
+        target: Mango
         function onKeyboardLayoutChanged() { root._updateFromMango(); }
         function onXkbLayoutsChanged() { root._updateFromMango(); }
     }

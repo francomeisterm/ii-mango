@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=Mango (uwsm-managed)
-Comment=mangowm session (wl-only HDR + effects build, ~/.config/mango)
-Exec=uwsm start -e -D mango:wlroots -N Mango -- /home/furansi/.local/bin/mango
-TryExec=uwsm
-DesktopNames=mango;wlroots
-Type=Application

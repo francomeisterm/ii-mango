@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Super+I: open ii's Settings once instead of stacking a new window per press.
 # Not open -> open it; open but not focused -> focus it; focused -> close it.
-# mango version of ~/.config/scroll/scripts/ii-settings-toggle.sh.
+# mango version of the old Scroll ii-settings-toggle.sh.
 title='illogical-impulse Settings'
 read -r id focused < <(mmsg get all-clients | jq -r --arg t "$title" \
     'first(.clients[] | select(.title == $t) | "\(.id) \(.is_focused)") // "none false"')

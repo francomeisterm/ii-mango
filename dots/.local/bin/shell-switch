@@ -1,179 +1,110 @@
 #!/bin/bash
-# Start/restart the Scroll or mango session's shell: illogical-impulse (ii, ~/Projects/ii-scroll).
-# DMS (dux-shell) was removed 11/9; only its greeter (dux-greeter-bin) is kept.
-# The compositor is picked by its live IPC socket, Scroll first (like scroll-sdr-nits), and
-# qs gets only that compositor's socket variables: ii (modules/compat) uses mango whenever
-# MANGO_INSTANCE_SIGNATURE is set, so a stale one must not reach it.
-#   shell-switch ii         re-point ~/.config/scroll/shell.conf at shell-ii.conf (Scroll only)
-#   shell-switch --live     stop the running shell and start it again now
-#   shell-switch --start    used by ~/.config/scroll/autostart (or mango's exec_once) at login
-#   shell-switch --restart-ii   restart only ii (Ctrl+Super+R)
-#   shell-switch --restart-idle restart only ii's swayidle (idle timeouts)
-#   shell-switch --dpms off|on  all outputs off/on (swayidle's screen-off timeout)
-#   shell-switch            print the current choice
+# Start/restart the mango session's shell: illogical-impulse (ii, this repo's
+# dots/.config/quickshell/ii). Scroll and uwsm were dropped; mango runs natively through
+# ~/.local/bin/mango-session.
+# Everything is started with `setsid -f`, so it outlives this script whoever runs it
+# (mango's exec_once, a keybind, a terminal).
+#   shell-switch --start         used by ~/.config/mango/scripts/autostart.sh at login
+#   shell-switch --live          stop the running shell and start it again now
+#   shell-switch --restart-ii    restart only ii (Ctrl+Super+R)
+#   shell-switch --restart-idle  restart only ii's swayidle (idle timeouts)
+#   shell-switch --dpms off|on   all outputs off/on (swayidle's screen-off timeout)
+#   shell-switch                 print the current shell
 set -u
-dir="$HOME/.config/scroll"
-current() { echo ii; }
 self=$(readlink -f "$0")
 
-is_mango() {
-    local s=${SCROLLSOCK:-${SWAYSOCK:-}}
-    [[ ! ( -n $s && -S $s ) && -n ${MANGO_INSTANCE_SIGNATURE:-} && -S $MANGO_INSTANCE_SIGNATURE ]]
+# Pids of processes by exact argv (never pkill -f: the pattern can match this script's own
+# shell). $1 is an awk condition on $2.. (the command and its arguments).
+pids_where() {
+    ps -eo pid=,args= | awk "$1 {print \$1}"
 }
+qs_pids() { pids_where '$2=="qs" && $3=="-c" && $4=="ii"'; }
+idle_pids() { pids_where '$2=="swayidle" || $2=="/usr/bin/swayidle"'; }
+clip_pids() { pids_where '$2=="wl-paste" && $3=="--watch"'; }
 
-# Drop the other compositor's IPC variables (a stale one in the user environment
-# would otherwise flip ii's backend)
-qs_env() {
-    if is_mango; then
-        echo -u SWAYSOCK -u SCROLLSOCK -u I3SOCK
-    else
-        echo -u MANGO_INSTANCE_SIGNATURE
-    fi
-}
-
-reload_compositor() {
-    if is_mango; then
-        mmsg dispatch reload_config >/dev/null
-    else
-        scrollmsg reload >/dev/null
-    fi
+stop_pids() {
+    local p
+    for p in "$@"; do kill "$p" 2>/dev/null; done
 }
 
 dpms() {
-    if is_mango; then
-        local fn=wakeup_monitor n
-        [[ $1 == off ]] && fn=sleep_monitor
-        for n in $(mmsg get all-monitors | jq -r '.monitors[].name'); do
-            mmsg dispatch "$fn,$n" >/dev/null
-        done
-    else
-        scrollmsg -s "${SWAYSOCK:-$SCROLLSOCK}" "output * power $1"
-    fi
-}
-
-# Launch in a uwsm app scope. `uwsm app` works outside a uwsm-managed session too (mango's
-# native session uses it for $app, the scratchpads and autostart), so only a missing uwsm
-# falls back to a plain background process; stop_all still finds those by argv.
-app() {
-    if command -v uwsm >/dev/null; then
-        uwsm app -- "$@"
-    else
-        "$@"
-    fi
+    local fn=wakeup_monitor n
+    [[ $1 == off ]] && fn=sleep_monitor
+    for n in $(mmsg get all-monitors | jq -r '.monitors[].name'); do
+        mmsg dispatch "$fn,$n" >/dev/null
+    done
 }
 
 start_ii_qs() {
     # ddcutil shim first: ii's brightness slider runs ddcutil, which the shim turns into
-    # Scroll's sdr_nits while HDR is on. The venv holds ii's python (colors, region selector).
-    # shellcheck disable=SC2046
-    app env $(qs_env) PATH="$HOME/.local/lib/noctalia-ddc-scroll:$PATH:$HOME/.spicetify" \
-        ILLOGICAL_IMPULSE_VIRTUAL_ENV="$HOME/.local/state/quickshell/.venv" qs -c ii &
-}
-
-start_ii() {
-    start_ii_qs
-    # Clipboard history for ii's clipboard overview (Super+V). After each copy, tell ii to reload
-    # the list like upstream execs.lua does: ii only notices text copies on its own, not images (11/22).
-    command -v cliphist >/dev/null && command -v wl-paste >/dev/null && app wl-paste --watch \
-        bash -c 'cliphist store && qs -c ii ipc call cliphistService update >/dev/null 2>&1' &
-    start_ii_idle
+    # mango's sdr_nits while HDR is on. The venv holds ii's python (colors, region selector).
+    # Scroll's socket variables are dropped so nothing stale reaches ii.
+    setsid -f env -u SWAYSOCK -u SCROLLSOCK -u I3SOCK \
+        PATH="$HOME/.local/lib/ii-ddc:$PATH:$HOME/.spicetify" \
+        ILLOGICAL_IMPULSE_VIRTUAL_ENV="$HOME/.local/state/quickshell/.venv" qs -c ii \
+        >/dev/null 2>&1 </dev/null
 }
 
 start_ii_idle() {
     # loginctl lock-session / suspend -> ii's lock screen.
     # Idle: lock after 10 min, screen off after 15 min (back on at any input). No auto-suspend:
     # this desktop runs downloads, Sunshine streams and backups unattended.
-    # Apps holding an idle inhibitor (video, fullscreen games via the steam_app rule) pause the timers.
-    command -v swayidle >/dev/null && app swayidle -w \
+    # Apps holding an idle inhibitor (video, fullscreen games via idle_inhibit_when_focus) pause the timers.
+    command -v swayidle >/dev/null || return 0
+    setsid -f swayidle -w \
         lock 'qs -c ii ipc call shortcut trigger lock' \
         before-sleep 'loginctl lock-session' \
         after-resume 'qs -c ii ipc call shortcut trigger lockFocus' \
         timeout 600 'loginctl lock-session' \
         timeout 900 "'$self' --dpms off" \
-            resume "'$self' --dpms on" &
+            resume "'$self' --dpms on" \
+        >/dev/null 2>&1 </dev/null
 }
 
-stop_all() {
-    # Find the shell processes by exact argv (never pkill -f: the pattern can match this
-    # script's own shell), then stop their whole uwsm app scope. Plain kill as fallback.
-    local pids scopes p cg
-    pids=$(ps -eo pid=,args= | awk '$2=="qs" && $3=="-c" && $4=="ii" {print $1}
-        $2=="wl-paste" && $3=="--watch" {print $1}
-        $2=="swayidle" || $2=="/usr/bin/swayidle" {print $1}')
-    scopes=""
-    for p in $pids; do
-        cg=$(cut -d: -f3 "/proc/$p/cgroup" 2>/dev/null); cg=${cg##*/}
-        [[ $cg == app-*.scope ]] && scopes+="$cg "
-    done
-    [[ -n $scopes ]] && systemctl --user stop $(printf '%s\n' $scopes | sort -u)
-    for p in $pids; do kill "$p" 2>/dev/null; done
-    sleep 1
-}
-
-require_ii() {
-    # ii can't load at all without these (a missing QML module fails the whole config)
-    local missing=()
-    # Arch: /usr/lib/qt6, Fedora/openSUSE: /usr/lib64/qt6 (or qt6/qml under lib64)
-    local q found=
-    for q in /usr/lib/qt6/qml /usr/lib64/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/qml; do
-        [[ -d $q/org/kde/syntaxhighlighting ]] && found=1
-    done
-    [[ -n $found ]] || missing+=(syntax-highlighting)
-    fc-list | grep -qi "Material Symbols Rounded" || missing+=(ttf-material-symbols-variable)
-    command -v wl-paste >/dev/null || missing+=(wl-clipboard)
-    [[ -e $HOME/.config/quickshell/ii/shell.qml ]] || missing+=("~/.config/quickshell/ii")
-    if (( ${#missing[@]} )); then
-        echo "not switching to ii, missing: ${missing[*]}" >&2
-        exit 1
+start_ii() {
+    start_ii_qs
+    # Clipboard history for ii's clipboard overview (Super+V). After each copy, tell ii to reload
+    # the list like upstream execs.lua does: ii only notices text copies on its own, not images (11/22).
+    if command -v cliphist >/dev/null && command -v wl-paste >/dev/null; then
+        setsid -f wl-paste --watch \
+            bash -c 'cliphist store && qs -c ii ipc call cliphistService update >/dev/null 2>&1' \
+            >/dev/null 2>&1 </dev/null
     fi
+    start_ii_idle
 }
 
 case "${1:-}" in
-    ii)
-        require_ii
-        ln -sfn "shell-$1.conf" "$dir/shell.conf"
-        echo "shell for next login: $1 (use --live to switch now)"
-        ;;
     --live)
-        stop_all
-        reload_compositor
-        "start_$(current)"
-        echo "now running: $(current)"
+        # shellcheck disable=SC2046
+        stop_pids $(qs_pids) $(clip_pids) $(idle_pids)
+        sleep 1
+        mmsg dispatch reload_config >/dev/null
+        start_ii
+        echo "now running: ii"
         ;;
     --restart-ii)
         # Ctrl+Super+R: restart only ii's qs, with the same env as at login
-        for p in $(ps -eo pid=,args= | awk '$2=="qs" && $3=="-c" && $4=="ii" {print $1}'); do
-            cg=$(cut -d: -f3 "/proc/$p/cgroup" 2>/dev/null); cg=${cg##*/}
-            [[ $cg == app-*.scope ]] && systemctl --user stop "$cg"
-            kill "$p" 2>/dev/null
-        done
+        # shellcheck disable=SC2046
+        stop_pids $(qs_pids)
         sleep 0.5
         start_ii_qs
-        # let uwsm move qs into its own scope before this script (and its unit) exits
-        sleep 2
         ;;
     --restart-idle)
         # Restart only ii's swayidle (picks up timeout changes)
-        for p in $(ps -eo pid=,args= | awk '$2=="swayidle" || $2=="/usr/bin/swayidle" {print $1}'); do
-            cg=$(cut -d: -f3 "/proc/$p/cgroup" 2>/dev/null); cg=${cg##*/}
-            [[ $cg == app-*.scope ]] && systemctl --user stop "$cg"
-            kill "$p" 2>/dev/null
-        done
+        # shellcheck disable=SC2046
+        stop_pids $(idle_pids)
         sleep 0.3
         start_ii_idle
-        # Give uwsm time to move swayidle into its own app scope before this script exits
-        # (when run as a transient systemd unit, exiting first would take swayidle down with it).
-        sleep 2
         ;;
     --start)
-        "start_$(current)"
+        start_ii
         ;;
     --dpms)
         dpms "${2:-on}"
         ;;
     "")
-        current
+        echo ii
         ;;
     *)
-        echo "usage: shell-switch [ii|--live|--start|--restart-ii|--restart-idle|--dpms off|on]" >&2; exit 2 ;;
+        echo "usage: shell-switch [--start|--live|--restart-ii|--restart-idle|--dpms off|on]" >&2; exit 2 ;;
 esac

@@ -1,9 +1,0 @@
-# Read by uwsm for the mango session only (on top of ~/.config/uwsm/env), via the symlink
-# ~/.config/uwsm/env-mango. uwsm reads env-<name> for each name in -D mango:wlroots.
-# HDR needs the Vulkan renderer (wl-only build). Only read at startup.
-export WLR_RENDERER=vulkan
-# Own builds and scripts (mango, mmsg, scroll-sdr-nits, ...). uwsm exports PATH to the session and cleans it up on exit.
-export PATH="$HOME/.local/bin:$PATH"
-
-# gamescope-session leaves this empty in the user manager, which hides all portal backends.
-unset XDG_DESKTOP_PORTAL_DIR

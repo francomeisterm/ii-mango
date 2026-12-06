@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Scroll port: use the local hyprctl stand-in (scripts/scroll/hyprctl) for monitors/cursorpos
-PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scroll" && pwd):$PATH"
+# mango port: use the local hyprctl stand-in (scripts/mango/hyprctl) for monitors/cursorpos
+PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mango" && pwd):$PATH"
 
 QUICKSHELL_CONFIG_NAME="ii"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"

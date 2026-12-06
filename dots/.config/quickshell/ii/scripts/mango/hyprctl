@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# mango port: minimal `hyprctl` stand-in for ii's shell scripts (NOT put on the global
+# PATH; scripts prepend this dir themselves). Supports what the scripts call:
+#   hyprctl monitors -j      -> mmsg get all-monitors, reshaped like Hyprland's JSON
+#   hyprctl cursorpos [-j]   -> mmsg get cursorpos
+# Needs mmsg on PATH.
+set -euo pipefail
+args=" $* "
+outputs() {
+    # mango's x/y/width/height are logical; Hyprland reports width/height in pixels
+    mmsg get all-monitors | jq '[.monitors[] | {
+        id: 0, name, x, y,
+        width: ((.width * .scale) | round), height: ((.height * .scale) | round),
+        scale, focused: .active,
+        activeWorkspace: {id: ((.active_tags // []) | map(select(. > 0)) | .[0] // -1), name: ((.active_tags // []) | map(select(. > 0)) | .[0] // -1 | tostring)}
+    }] | to_entries | map(.value.id = .key | .value)'
+}
+case "$args" in
+    *" monitors "*) outputs ;;
+    *" cursorpos "*)
+        read -r x y < <(mmsg get cursorpos | jq -r '"\(.x | floor) \(.y | floor)"')
+        if [[ $args == *" -j "* ]]; then printf '{"x": %s, "y": %s}\n' "$x" "$y"; else echo "$x, $y"; fi ;;
+    *) echo "hyprctl (mango shim): unsupported: $*" >&2; exit 1 ;;
+esac

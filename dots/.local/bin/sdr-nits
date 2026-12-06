@@ -1,39 +1,27 @@
 #!/bin/bash
-# HDR SDR-white control for Scroll (hdr-sdr-nits branch `sdr_nits` command) and, since
-# 12/04, mango (hdr-effects build: `mmsg dispatch sdr_nits,N`). The running compositor is
-# picked by its live IPC socket, Scroll first (a stale env var alone doesn't count).
+# HDR SDR-white control for mango (hdr-effects build: `mmsg dispatch sdr_nits,N`).
+# Was scroll-sdr-nits (Scroll + mango) until Scroll was dropped.
 # The XG279CNS locks DDC brightness while HDR is on, so Super+F2/F3 move SDR white instead.
-#   scroll-sdr-nits up|down      step by STEP (via ii's brightness IPC when ii runs, else a notification OSD)
-#   scroll-sdr-nits set N        set an absolute value
-#   scroll-sdr-nits apply        re-apply the saved value (autostart does this at login)
-#   scroll-sdr-nits get          print the saved value
+#   sdr-nits up|down      step by STEP (via ii's brightness IPC when ii runs, else a notification OSD)
+#   sdr-nits set N        set an absolute value
+#   sdr-nits apply        re-apply the saved value (mango's autostart.conf does this on start and reload)
+#   sdr-nits get          print the saved value
 # State file is shared with the ddcutil shim (ii's brightness slider), so the value carries over.
 set -u
 state="$HOME/.local/state/hypr-sdr-nits"
 MIN=80 MAX=480 STEP=20 DEFAULT=400
 
-# Prints scroll or mango. Falls back to scroll (the old behaviour) when neither socket is live.
-compositor() {
-    local s=${SCROLLSOCK:-${SWAYSOCK:-}}
-    if [[ -n $s && -S $s ]]; then echo scroll
-    elif [[ -n ${MANGO_INSTANCE_SIGNATURE:-} && -S $MANGO_INSTANCE_SIGNATURE ]]; then echo mango
-    else echo scroll; fi
-}
 set_nits() {
-    if [[ $(compositor) == mango ]]; then
-        local out
-        out=$(mmsg dispatch "sdr_nits,$1" 2>&1) || return 1
-        [[ $out != *'"error"'* ]]
-    else
-        scrollmsg sdr_nits "$1" >/dev/null
-    fi
+    local out
+    out=$(mmsg dispatch "sdr_nits,$1" 2>&1) || return 1
+    [[ $out != *'"error"'* ]]
 }
 
 cur=$(cat "$state" 2>/dev/null)
 [[ $cur =~ ^[0-9]+$ ]] || cur=$DEFAULT
 
 # Under illogical-impulse (ii), let ii do up/down: its brightness slider runs ddcutil
-# through the ~/.local/lib/noctalia-ddc-scroll shim, which sets sdr_nits and this state
+# through the ~/.local/lib/ii-ddc shim, which sets sdr_nits and this state
 # file (5% = 20 nits, same step), and ii shows its own OSD.
 case "${1:-}" in
     up)   qs -c ii ipc call brightness increment >/dev/null 2>&1 && exit 0 ;;

@@ -1,16 +1,18 @@
-# mango config (port of ~/.config/scroll, 2026-12-04)
+# mango config (ported from Scroll 2026-12-04; Scroll and uwsm dropped since)
 
 Mango session for the patched build in `~/Projects/mango` (branch `hdr-effects`: upstream
 `wl-only` with HDR on the Vulkan renderer, the scenefx effects restored, and the `sdr_nits`
 dispatch), installed as `~/.local/bin/mango` and `~/.local/bin/mmsg`.
-Scroll is untouched and stays the fallback session.
+It is the only session now: Scroll and uwsm were removed, and mango runs natively through
+`~/.local/bin/mango-session`. The ii-mango repo (`dots/`) holds this folder and the session
+files listed below.
 
 ## Files
 
 | File | What |
 | :--- | :--- |
 | `config.conf` | Entry point: variables, the VRR state file, the `source=` list |
-| `env.conf` | `WLR_RENDERER=vulkan` (also in `uwsm/env-mango`) |
+| `env.conf` | `WLR_RENDERER=vulkan` (also in `session/env-mango`) |
 | `monitors.conf` | DP-1 280 Hz, HDR + EDID luminance, `hdr_depth`, tearing |
 | `look.conf` | Gaps, border, radius, colors, cursor, dim, shadows, blur, animations, overviews |
 | `layout.conf` | Tile (mango default) layout, scroller settings, tags, special workspace, scratchpads, focus behaviour |
@@ -25,21 +27,24 @@ Scroll is untouched and stays the fallback session.
 | `scripts/screenshot.sh` | Print / Ctrl+Print on the focused output |
 | `scripts/ii-settings-toggle.sh` | Super+I, `mmsg` version |
 | `scripts/fuzzel-emoji.sh` | Copy of Scroll's (emoji fallback when ii isn't running) |
-| `uwsm/env-mango` | Session env (renderer, PATH), symlinked from `~/.config/uwsm/env-mango`; read by `mango-session` |
+| `scripts/launch_first_available.sh` | Runs the first installed command of a list (ii's volume mixer setting) |
+| `session/env` | Session-wide env (cursor, Qt, Electron), read by `mango-session`. Not in git yet: move `~/.config/uwsm/env` here |
+| `session/env-mango` | Session env (renderer, PATH), read by `mango-session` after `session/env` |
 | `session/mango-session.target` | Native session target (upstream's + `xdg-desktop-autostart.target`), symlinked from `~/.config/systemd/user/` |
-| `session/mango-uwsm.desktop` | Archived "Mango (uwsm-managed)" greeter entry (removed from `/usr/share/wayland-sessions` 12-04); see Rollback |
+| `session/mango.desktop` | Copy of the greeter entry in `/usr/share/wayland-sessions/` |
 
-Outside this repo:
+Outside this folder (in ii-mango's `dots/` unless noted):
 
-- `/usr/share/wayland-sessions/mango.desktop` (**Mango**, the only mango entry since 12-04): runs `~/.local/bin/mango-session` without uwsm. That script builds the login env (/etc/profile, environment.d, `~/.config/uwsm/env` + `env-mango`), imports it into systemd/dbus, runs mango (log: `journalctl --user -t mango`), and on exit, crash included, stops `mango-session.target`/`graphical-session.target` and restores the manager env (a left-over active graphical-session.target would make `uwsm start` refuse Scroll). mango itself starts `mango-session.target`, which pulls in graphical-session.target (tweaker, portals, Sunshine, ...) and XDG autostart.
-- `~/.config/xdg-desktop-portal/mango-portals.conf`: a copy of `scroll-portals.conf`. It uses wlr for ScreenCast/Screenshot and gtk for the rest, and turns off Inhibit, GlobalShortcuts and InputCapture.
-- `~/.local/state/mango/vrr.conf`: the Super+F12 state. It is created on the first toggle.
-- `~/.local/bin/scroll-sdr-nits` and `~/.local/lib/noctalia-ddc-scroll/ddcutil` now also speak mango. They pick the compositor whose IPC socket is live, trying Scroll first, so Scroll behaves as before. The backups are `*.bak-20261204`.
+- `/usr/share/wayland-sessions/mango.desktop` (**Mango**, the only session entry; copy in `session/`): runs `~/.local/bin/mango-session`. That script builds the login env (/etc/profile, environment.d, `session/env` + `session/env-mango`, falling back to the old `~/.config/uwsm/` copies), imports it into systemd/dbus, runs mango (log: `journalctl --user -t mango`), and on exit, crash included, stops `mango-session.target`/`graphical-session.target` and restores the manager env. mango itself starts `mango-session.target`, which pulls in graphical-session.target (tweaker, portals, Sunshine, ...) and XDG autostart.
+- `~/.config/xdg-desktop-portal/mango-portals.conf`: wlr for ScreenCast/Screenshot, gtk for the rest; Inhibit, GlobalShortcuts and InputCapture off.
+- `~/.local/bin/shell-switch`: starts ii, the clipboard watcher and swayidle (`--start` at login, `--restart-ii` on Ctrl+Super+R, `--restart-idle`, `--dpms`).
+- `~/.local/bin/sdr-nits` and `~/.local/lib/ii-ddc/ddcutil` (were `scroll-sdr-nits` and `noctalia-ddc-scroll`): SDR white on the HDR output, shared state `~/.local/state/hypr-sdr-nits`.
+- `~/.local/state/mango/vrr.conf` (not in git): the Super+F12 state. It is created on the first toggle.
 
 Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 `mango -c ~/.config/mango/config.conf -p`. Saving any sourced file reloads the running session.
 
-## Scroll → mango
+## Scroll → mango (migration notes, 12-04)
 
 | Scroll | mango |
 | :--- | :--- |
@@ -47,7 +52,7 @@ Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 | `hdr on`, `render_bit_depth 10` | `hdr:1` + `hdr_max_lum:446,hdr_max_avg_lum:446` (EDID), `hdr_depth=2` (HDR10) |
 | `adaptive_sync fullscreen` | `vrr:0` on the monitor + `vrr_only_fullscreen:$vrr_fs` on every window |
 | `allow_tearing yes` + per-game `allow_tearing yes` | `allow_tearing=2` + per-game `force_tearing:1` |
-| `sdr_nits` (scroll-sdr-nits) | `mmsg dispatch sdr_nits,N` (the same script and state file `~/.local/state/hypr-sdr-nits`) |
+| `sdr_nits` (scroll-sdr-nits) | `mmsg dispatch sdr_nits,N` (`sdr-nits`, same state file `~/.local/state/hypr-sdr-nits`) |
 | `gaps inner 4`, `gaps outer 1` | `gap_inner_*=8`, `gap_outer_*=5` (Scroll puts the inner gap on both sides of a window: 8 between windows, 5 at the edge) |
 | `default_border pixel 1`, `border_radius 18` | `border_px=1`, `border_radius=18` |
 | `shadow … floating only` | `shadows=1`, `shadow_only_floating=1`, size/blur 20, offset 0 2, `0x00000040` |
@@ -75,7 +80,7 @@ Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 | `bindcode $mod+87` (numpad) | `bind=SUPER,code:87` |
 | `mode virtual-machine` | `key_mode=virtual-machine` + `scripts/vm-mode.sh` |
 | `reload` | `reload_config` (and auto-reload on save) |
-| `uwsm stop` | `quit` (Super+Shift+E). ii's logout runs `uwsm stop` only when a `wayland-wm@` unit is active (Scroll), else mango `quit` (ii-scroll 1a1dffa4) |
+| `uwsm stop` | `quit` (Super+Shift+E, ii's and wlogout's logout) |
 | Super+S special workspace (special-ws.sh) | `toggle_special_tag` (tag 0: a tiled overlay, `special_dim=0.2`, 10 px gaps) |
 | Super+Alt+S send to/from special | `tag_special_tag` |
 | Super+` dropterm (dropterm script + scratchpad-lock.sh) | `toggle_named_scratchpad,^kitty-dropterm$,…` + rule `is_named_scratchpad:1,stay_focused:1,width:0.7,height:0.55` |
@@ -84,8 +89,9 @@ Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 | `for_window … floating enable, resize set …, move position …` | `is_floating:1,width:…,height:…,offset_x/offset_y` |
 | games: `fullscreen enable, allow_tearing yes, inhibit_idle fullscreen` | `is_fullscreen:1` (titled window only), `force_tearing:1`, `idle_inhibit_when_focus:1` |
 | autostart: `uwsm finalize SWAYSOCK I3SOCK SCROLLSOCK …` | nothing: `mango-session` imports the env, mango starts `mango-session.target` |
-| `scroll-sdr-nits apply` in autostart | `exec=` in autostart.conf, which also re-applies after each reload |
-| `shell-switch --start` | the same `shell-switch --start` (mango-aware since 12/04: drops Scroll's socket vars, screen-off via `mmsg dispatch sleep_monitor`) |
+| `scroll-sdr-nits apply` in autostart | `sdr-nits apply` as `exec=` in autostart.conf, which also re-applies after each reload |
+| `shell-switch --start` | the same `shell-switch --start` (mango only now, screen-off via `mmsg dispatch sleep_monitor`) |
+| `uwsm app -- <app>` (`$app` in binds, scratchpads, autostart) | the app started directly |
 
 ## Added with mango
 
@@ -137,27 +143,21 @@ Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 
 ## Scripts in ~/.local/bin that still speak only Scroll
 
-These need a mango path before they work in this session:
+These are not in ii-mango and need a mango path before they work:
 
 - **`game-novrr`**: `scrollmsg output DP-1 adaptive_sync off|fullscreen`. A mango path would run `~/.config/mango/scripts/vrr-toggle.sh off` and then `on`, or a per-game window rule with `vrr_only_fullscreen:0`.
 - **`monitor-hdr-auto`**: `scrollmsg -t get_tree` and `subscribe`. The mango replacements are `mmsg get all-clients` (appid/pid/is_focused) and `mmsg watch focusing-client` / `all-clients`.
 - **`jp-translate`**: `scrollmsg -t get_tree` for the window list. `mmsg get all-clients` has `foreign_toplevel_id`, x/y/width/height and `is_visible`. Without that path, the region picker falls back to having no window list.
 - **`sunshine-headless-prep`**: disables Sunshine's virtual input devices on the live desktop through `scrollmsg input … events disabled`. mango has no runtime input toggle. The nearest option is a `device_rule=name:libvirtualhid …,send_events_mode:1` behind a variable plus a reload.
-- **`~/.local/bin/shell-switch`**: mango-aware since 12/04 (from ii-mango's `dots/.local/bin/shell-switch`); used by both sessions for `--start`, `--restart-ii` (Ctrl+Super+R), `--restart-idle` and `--dpms`. Old copy: `shell-switch.bak-20261204`.
-- **`~/.config/scroll/scripts/*`**: special-ws.sh, scratchpad-lock.sh, ii-settings-toggle.sh, dropterm. They are replaced here.
 
 These are not Scroll-specific: `headless-faugus`, `sunshine-headless-start` and the `swaymsg` half of `sunshine-headless-prep` target the headless sway instance (`/run/user/1000/sway-headless.sock`).
 `gsr-toggle.sh`, `discord-game-alias` and `xdpw-chooser` don't talk to the compositor.
 
-## Rollback
-
-If the **Mango** session misbehaves, pick **Scroll (uwsm-managed)**. To bring back the uwsm-managed mango entry (removed 12-04): `sudo cp ~/.config/mango/session/mango-uwsm.desktop /usr/share/wayland-sessions/` and restore the `uwsm finalize` gate in `scripts/autostart.sh` (`git show fef1c64 -- scripts/autostart.sh`). Nothing Scroll uses was changed, except the two SDR scripts. They still prefer Scroll's socket, and their backups are `*.bak-20261204`.
-
-To remove mango completely:
+## Removing mango
 
 ```sh
 sudo rm /usr/share/wayland-sessions/mango.desktop
 rm ~/.local/bin/mango-session ~/.config/systemd/user/mango-session.target
-rm ~/.config/uwsm/env-mango ~/.config/xdg-desktop-portal/mango-portals.conf
+rm ~/.config/xdg-desktop-portal/mango-portals.conf
 rm -r ~/.local/state/mango
 ```

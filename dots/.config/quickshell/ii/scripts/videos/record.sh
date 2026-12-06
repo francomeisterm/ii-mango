@@ -13,8 +13,8 @@
 #
 # Settings come from ~/.config/illogical-impulse/config.json, .screenRecord.*
 
-# Scroll port: use the local hyprctl stand-in (scripts/scroll/hyprctl) for monitors
-PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scroll" && pwd):$PATH"
+# mango port: use the local hyprctl stand-in (scripts/mango/hyprctl) for monitors
+PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mango" && pwd):$PATH"
 
 CONFIG_FILE="$HOME/.config/illogical-impulse/config.json"
 cfg() { # cfg <key> <default>

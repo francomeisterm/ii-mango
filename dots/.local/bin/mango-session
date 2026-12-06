@@ -2,24 +2,31 @@
 # Native mango session launcher (greeter entry "Mango", /usr/share/wayland-sessions/mango.desktop).
 # Does what `uwsm start` did for the mango session (12/04), without uwsm:
 #  1. builds the login environment: /etc/profile (greetd only gives a bare PAM env),
-#     environment.d (MESA_SHADER_CACHE_MAX_SIZE=12G), ~/.config/uwsm/env and env-mango
-#     (cursor, Qt, Electron, WLR_RENDERER=vulkan, ~/.local/bin on PATH);
+#     environment.d (MESA_SHADER_CACHE_MAX_SIZE=12G), ~/.config/mango/session/env and
+#     env-mango (cursor, Qt, Electron, WLR_RENDERER=vulkan, ~/.local/bin on PATH);
 #  2. imports it into systemd --user and the dbus activation env BEFORE mango starts, because
 #     mango starts mango-session.target -> graphical-session.target at once, and those services
 #     (asus tweaker needs mmsg on PATH, portals, Sunshine) take the manager's env;
 #  3. runs mango with its output in the journal (journalctl --user -t mango);
 #  4. on exit, crash included, stops the session targets and puts the manager env back.
-#     Without that a crashed session leaves graphical-session.target active, and `uwsm start`
-#     (the Scroll session) then refuses to start.
-# The uwsm-managed mango entry was removed 12/04 (archived in ~/.config/mango/session/).
+#     Without that a crashed session leaves graphical-session.target active for the next login.
 
 [ -r /etc/profile ] && . /etc/profile
 while IFS= read -r kv; do
     [[ $kv == *=* ]] && export "$kv"
 done < <(/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator 2>/dev/null)
+# The env files moved out of ~/.config/uwsm when uwsm was dropped; the old place still
+# works so a half-migrated setup keeps its environment.
 set -a
-. "$HOME/.config/uwsm/env"
-. "$HOME/.config/uwsm/env-mango"
+for f in env env-mango; do
+    if [[ -r $HOME/.config/mango/session/$f ]]; then
+        . "$HOME/.config/mango/session/$f"
+    elif [[ -r $HOME/.config/uwsm/$f ]]; then
+        . "$HOME/.config/uwsm/$f"
+    else
+        echo "mango-session: no $f in ~/.config/mango/session" | systemd-cat -t mango-session -p warning
+    fi
+done
 set +a
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=mango XDG_SESSION_DESKTOP=mango
 export DESKTOP_SESSION=${DESKTOP_SESSION:-mango}

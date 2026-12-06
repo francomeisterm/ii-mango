@@ -7,14 +7,12 @@ import Quickshell.Wayland
 import qs.modules.compat
 
 /**
- * Scroll port: same API as upstream's HyprlandData, but built from the sway IPC
- * snapshots held by the compat Hyprland singleton (get_tree / get_workspaces /
- * get_outputs) instead of `hyprctl ... -j`. Objects are shaped like hyprctl's JSON.
+ * Same API as upstream's HyprlandData, but built from the sway-shaped snapshots the
+ * compat Hyprland singleton synthesizes from mango's IPC, instead of `hyprctl ... -j`.
+ * Objects are shaped like hyprctl's JSON.
  *
- * Window "address" is "0x" + the sway con id in hex, so the compat dispatcher can
- * turn "address:0x.." back into [con_id=..].
- * Under mango the compat singleton synthesizes the same sway-shaped snapshots from
- * mango's IPC (con id = mango client id, named scratchpads = "special:<name>").
+ * Window "address" is "0x" + the mango client id in hex, so the compat dispatcher can
+ * turn "address:0x.." back into a client id. Named scratchpads are "special:<name>".
  */
 Singleton {
     id: root
@@ -55,10 +53,10 @@ Singleton {
         return root.windowList.filter(win => win.workspace.id === workspace);
     }
 
-    // mango's tags are per monitor: there `monitorId` (compat monitor id) narrows the
-    // search to one monitor. Scroll's workspaces are global, so it's ignored there.
+    // mango's tags are per monitor: `monitorId` (compat monitor id) narrows the search
+    // to one monitor.
     function onMonitor(win, monitorId) {
-        return !Hyprland.isMango || monitorId === undefined || monitorId === null || win.monitor === monitorId;
+        return monitorId === undefined || monitorId === null || win.monitor === monitorId;
     }
 
     function biggestWindowForWorkspace(workspaceId, monitorId) {
@@ -97,8 +95,8 @@ Singleton {
                 focused: o.focused,
                 reserved: [r.x - o.rect.x, r.y - o.rect.y, (o.rect.x + o.rect.width) - (r.x + r.width), (o.rect.y + o.rect.height) - (r.y + r.height)],
                 activeWorkspace: cur ? { id: cur.num, name: cur.name } : { id: -1, name: "" },
-                // Scroll port: the named special workspaces "special" and "special:<name>"
-                // (~/.config/scroll/scripts/special-ws.sh); the bar pill shows <name>
+                // The special workspaces: "special" (mango's special tag) and
+                // "special:<name>" (named scratchpads); the bar pill shows <name>
                 specialWorkspace: cur?.name === "special" ? { id: -98, name: "special:special" }
                     : (cur?.name ?? "").startsWith("special:") ? { id: -98, name: cur.name } : { id: 0, name: "" },
                 hdr: o.hdr ?? false,
