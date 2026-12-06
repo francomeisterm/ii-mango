@@ -1,0 +1,17 @@
+# Loaded by ~/.local/bin/mango-session before session/env-mango.
+# (Was ~/.config/uwsm/env while the session ran under uwsm; rebuilt
+# from the running session's environment on 2026-12-06.)
+# Session-wide settings only: PATH and WLR_RENDERER are in env-mango,
+# XDG_SESSION_*/XDG_CURRENT_DESKTOP/DESKTOP_SESSION come from mango-session,
+# MESA/ROCM/DEBUGINFOD/VSSCRIPT from /etc/profile.d and environment.d.
+
+# Qt: Wayland first, X11 fallback; qt6ct for theming.
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_QPA_PLATFORMTHEME=qt6ct
+
+# Electron/Chromium: pick Wayland when available.
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+
+# Cursor
+export XCURSOR_THEME=capitaine-cursors
+export XCURSOR_SIZE=24
