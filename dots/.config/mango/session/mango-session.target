@@ -1,0 +1,14 @@
+# Native mango session (no uwsm), symlinked from ~/.config/systemd/user/mango-session.target.
+# mango itself runs `systemctl --user start mango-session.target` at startup (src/main.c
+# set_activation_env); a packaged mango ships this file in /usr/lib/systemd/user, our own
+# build doesn't, hence this copy. Upstream content (assets/mango-session.target) plus
+# xdg-desktop-autostart.target, which uwsm used to pull in (nm-applet, geoclue agent,
+# limine notifiers, DisplayCAL loader, ...). It is RefuseManualStart, so only a Wants works.
+# In the uwsm fallback session (mango-uwsm.desktop) mango starts this too; BindsTo makes it
+# stop with uwsm's graphical-session.target, so it is harmless there.
+[Unit]
+Description=mango compositor session
+Documentation=man:systemd.special(7)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target xdg-desktop-autostart.target
+After=graphical-session-pre.target

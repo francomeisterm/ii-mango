@@ -1,0 +1,2 @@
+# Runtime state lives in ~/.local/state/mango, not here.
+*.bak*
