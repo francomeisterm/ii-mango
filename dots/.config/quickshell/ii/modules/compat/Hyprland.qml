@@ -4,34 +4,30 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.I3
 
 /**
- * Scroll (sway IPC) / mango stand-in for the Quickshell.Hyprland singleton.
+ * mango stand-in for the Quickshell.Hyprland singleton.
  *
- * Backend: mango when MANGO_INSTANCE_SIGNATURE is set, else Scroll. Under mango the
- * state comes from the Mango singleton (mango IPC watch streams) and is reshaped into
- * the same sway-like snapshots, so HyprlandData and the bar work unchanged; tags are the
- * workspaces (tag N = workspace N), named scratchpads and mango's special tag are the
- * special workspaces.
+ * The state comes from the Mango singleton (mango IPC watch streams) and is reshaped
+ * into sway-like snapshots (the shape the old Scroll backend used), which HyprlandData
+ * turns into hyprctl-shaped JSON. Tags are the workspaces (tag N = workspace N); named
+ * scratchpads and mango's special tag are the special workspaces.
  *
  * Exposes the subset of the Hyprland API that ii uses, with Hyprland's semantics:
- * workspace `id` is the workspace NUMBER (not the sway con id), monitors have `id`,
- * `name` and `activeWorkspace`. Every refresh replaces the snapshot objects, so
- * bindings that read them re-evaluate.
+ * workspace `id` is the workspace NUMBER, monitors have `id`, `name` and
+ * `activeWorkspace`. Every refresh replaces the snapshot objects, so bindings that
+ * read them re-evaluate.
  *
- * Raw state (sway JSON) is kept in `swayWorkspaces`, `swayOutputs` and `swayTree`
- * for HyprlandData, which turns it into hyprctl-shaped JSON.
+ * Raw state is kept in `swayWorkspaces`, `swayOutputs` and `swayTree` for HyprlandData.
  */
 Singleton {
     id: root
 
-    readonly property bool isMango: Mango.active
-    readonly property string compositorName: isMango ? "Mango" : "Scroll"
-    // How many numbered workspaces the compositor has (0 = no limit). mango: tag_num.
-    readonly property int workspaceCount: isMango ? Mango.tagCount : 0
+    readonly property string compositorName: "Mango"
+    // How many numbered workspaces there are: mango's tag_num
+    readonly property int workspaceCount: Mango.tagCount
 
-    // sway IPC snapshots (under mango: synthesized from mango's JSON, same shape)
+    // sway-shaped snapshots, synthesized from mango's JSON
     property var swayWorkspaces: []
     property var swayOutputs: []
     property var swayTree: null
@@ -44,6 +40,7 @@ Singleton {
         property var values: []
     }
 
+    // Hyprland's event stream; mango has none, kept so upstream listeners still bind
     signal rawEvent(var event)
 
     function monitorFor(screen) {
@@ -56,61 +53,10 @@ Singleton {
         refreshTimer.restart();
     }
 
-    // ---- Dispatch: translate the hl.dsp.* Lua strings ii uses into sway commands ----
-
-    function _target(win) {
-        // "address:0x<con id>" -> [con_id=<id>]
-        const m = /address:0x([0-9a-fA-F]+)/.exec(win ?? "");
-        return m ? `[con_id=${parseInt(m[1], 16)}] ` : "";
-    }
-
-    function _wsArg(ws) {
-        const s = String(ws).trim().replace(/^"|"$/g, "").trim();  // "2 }" used to give workspace "2 "
-        // Hyprland's r±1 is numeric (and creates the workspace), unlike sway's next/prev
-        const rel = /^[re]?([+-]\d+)$/.exec(s);
-        if (rel) {
-            const cur = root.focusedWorkspace?.id ?? root.focusedMonitor?.activeWorkspace?.id ?? 1;
-            return `number ${Math.max(1, cur + parseInt(rel[1]))}`;
-        }
-        if (/^-?\d+$/.test(s))
-            return `number ${s}`;
-        return `"${s}"`;
-    }
-
-    function translate(cmd) {
-        let m;
-        if ((m = /hl\.dsp\.focus\(\{\s*workspace\s*=\s*("?[^,}"]+"?)\s*\}\)/.exec(cmd)))
-            return `workspace ${_wsArg(m[1])}`;
-        if ((m = /hl\.dsp\.focus\(\{\s*window\s*=\s*"([^"]+)"\s*\}\)/.exec(cmd)))
-            return `${_target(m[1])}focus`;
-        if ((m = /hl\.dsp\.window\.close\(\{\s*window\s*=\s*"([^"]+)"\s*\}\)/.exec(cmd)))
-            return `${_target(m[1])}kill`;
-        if ((m = /hl\.dsp\.window\.pin\(\{\s*window\s*=\s*"([^"]+)"\s*\}\)/.exec(cmd)))
-            return `${_target(m[1])}sticky toggle`;
-        if ((m = /hl\.dsp\.window\.move\(\{\s*workspace\s*=\s*([^,]+),.*window\s*=\s*"([^"]+)"/.exec(cmd)))
-            return `${_target(m[2])}move container to workspace ${_wsArg(m[1].trim())}`;
-        if ((m = /hl\.dsp\.window\.move\(\{\s*x\s*=\s*"([\d.]+)",\s*y\s*=\s*"([\d.]+)",.*window\s*=\s*"([^"]+)"/.exec(cmd)))
-            return `${_target(m[3])}move position ${Math.round(parseFloat(m[1]))} ${Math.round(parseFloat(m[2]))}`;
-        if (/hl\.dsp\.workspace\.toggle_special/.test(cmd))
-            return "exec ~/.config/scroll/scripts/special-ws.sh toggle"; // caelestia-style special workspace
-        if ((m = /hl\.dsp\.global\("quickshell:([^"]+)"\)/.exec(cmd))) {
-            GlobalShortcutRegistry.trigger(m[1]);
-            return "";
-        }
-        if (/hl\.config\(/.test(cmd))
-            return ""; // Hyprland options (cursor warps etc.) have no Scroll equivalent
-        return cmd; // assume it's already a sway command
-    }
+    // ---- Dispatch: translate the hl.dsp.* Lua strings ii uses into mango dispatches ----
 
     function dispatch(cmd) {
-        if (root.isMango) {
-            root.translateMango(cmd).forEach(d => Mango.dispatch(d.cmd, d.client));
-            return;
-        }
-        const swayCmd = root.translate(cmd);
-        if (swayCmd.length === 0)
-            return;
-        I3.dispatch(swayCmd);
+        root.translateMango(cmd).forEach(d => Mango.dispatch(d.cmd, d.client));
     }
 
     // ---- mango ----
@@ -176,40 +122,26 @@ Singleton {
         return [{ cmd: cmd }]; // assume it's already a mango dispatch ("func,args")
     }
 
-    // ---- Backend-neutral actions (used where ii spoke sway directly) ----
+    // ---- Actions (used where ii spoke sway directly in the Scroll days) ----
 
     // action: "float" | "fullscreen" | "sticky" | "kill" | "move" (to workspace `arg`)
     function windowAction(id, action, arg) {
-        if (root.isMango) {
-            const cmd = ({ float: "togglefloating", fullscreen: "togglefullscreen", sticky: "toggleglobal", kill: "killclient", move: `tagsilent,${arg}` })[action];
-            if (cmd)
-                Mango.dispatch(cmd, id);
-            return;
-        }
-        const swayCmd = ({ float: "floating toggle", fullscreen: "fullscreen toggle", sticky: "sticky toggle", kill: "kill", move: `move container to workspace number ${arg}` })[action];
-        if (swayCmd)
-            I3.dispatch(`[con_id=${id}] ${swayCmd}`);
+        const cmd = ({ float: "togglefloating", fullscreen: "togglefullscreen", sticky: "toggleglobal", kill: "killclient", move: `tagsilent,${arg}` })[action];
+        if (cmd)
+            Mango.dispatch(cmd, id);
     }
 
-    // outputName (mango only): show the tag on that monitor (tags are per monitor there)
+    // outputName: show the tag on that monitor (tags are per monitor)
     function focusWorkspace(num, outputName) {
-        if (root.isMango) {
-            if (outputName && outputName !== Mango.focusedMonitor?.name)
-                Mango.dispatch(`viewcrossmon,${num},${outputName}`);
-            else
-                Mango.dispatch(`view,${num}`);
-        } else {
-            I3.dispatch(`workspace number ${num}`);
-        }
+        if (outputName && outputName !== Mango.focusedMonitor?.name)
+            Mango.dispatch(`viewcrossmon,${num},${outputName}`);
+        else
+            Mango.dispatch(`view,${num}`);
     }
 
     function reloadCompositor() {
-        if (root.isMango) {
-            Mango.dispatch("reload_config");
-            Mango.reloadConfig();
-        } else {
-            I3.dispatch("reload");
-        }
+        Mango.dispatch("reload_config");
+        Mango.reloadConfig();
     }
 
     // Special workspaces of an output, by short name ("special", "music", ...), in order
@@ -221,11 +153,6 @@ Singleton {
 
     // Toggle a special workspace by short name; "" closes whichever is open on `outputName`
     function toggleSpecialNamed(name, outputName) {
-        if (!root.isMango) {
-            // special-ws.sh: a name toggles that one; no name closes whichever special is open
-            Quickshell.execDetached(["bash", "-c", '"$HOME/.config/scroll/scripts/special-ws.sh" toggle "$@"', "special-ws", ...(name ? [name] : [])]);
-            return;
-        }
         if (!name) {
             const open = root.swayWorkspaces.find(w => w.visible && w.num === -1 && (!outputName || w.output === outputName));
             if (!open)
@@ -431,61 +358,13 @@ Singleton {
     Timer {
         id: refreshTimer
         interval: 15
-        onTriggered: {
-            if (root.isMango) {
-                root._mangoToSway();
-                return;
-            }
-            // Don't drop an event that lands while a query is running: re-query after it
-            if (query.running)
-                root._dirty = true;
-            else
-                query.running = true;
-        }
+        onTriggered: root._mangoToSway()
     }
 
-    property bool _dirty: false
     property var _lastActive: ({}) // output name -> last numbered workspace shown on it
 
-    Process {
-        id: query
-        onExited: {
-            if (root._dirty) {
-                root._dirty = false;
-                query.running = true;
-            }
-        }
-        command: ["sh", "-c", 'printf \'{"ws":%s,"out":%s,"tree":%s}\' "$(scrollmsg -s \"${SWAYSOCK:-$SCROLLSOCK}\" -r -t get_workspaces)" "$(scrollmsg -s \"${SWAYSOCK:-$SCROLLSOCK}\" -r -t get_outputs)" "$(scrollmsg -s \"${SWAYSOCK:-$SCROLLSOCK}\" -r -t get_tree)"']
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const data = JSON.parse(this.text);
-                    root.swayWorkspaces = data.ws;
-                    root.swayOutputs = data.out;
-                    root.swayTree = data.tree;
-                    root._rebuild();
-                } catch (e) {
-                    console.warn("[compat/Hyprland] bad scrollmsg output:", e);
-                }
-            }
-        }
-    }
-
-    // Scroll only: without a sway socket the listener would just log connection errors
-    LazyLoader {
-        active: !root.isMango
-        I3IpcListener {
-            subscriptions: ["workspace", "window", "output", "mode", "input"]
-            onIpcEvent: event => {
-                root.rawEvent({ name: event.type, data: event.data });
-                if (event.type !== "input")
-                    root.refresh();
-            }
-        }
-    }
-
     Connections {
-        target: root.isMango ? Mango : null
+        target: Mango
         function onUpdated() {
             root.refresh();
         }
@@ -496,8 +375,5 @@ Singleton {
         function onScreensChanged() { root.refresh(); }
     }
 
-    Component.onCompleted: {
-        if (!root.isMango)
-            query.running = true;
-    }
+    Component.onCompleted: root.refresh()
 }

@@ -56,10 +56,8 @@ ButtonMouseArea {
     }
 
     function switchWorkspaceToHovered() {
-        if (Hyprland.isMango) // tags are per monitor: switch this bar's monitor
-            Hyprland.focusWorkspace(wsModel.getWorkspaceIdAt(hoverIndex), root.monitor?.name ?? "");
-        else
-            Hyprland.dispatch(`hl.dsp.focus({workspace = ${wsModel.getWorkspaceIdAt(hoverIndex)}})`);
+        // tags are per monitor: switch this bar's monitor
+        Hyprland.focusWorkspace(wsModel.getWorkspaceIdAt(hoverIndex), root.monitor?.name ?? "");
     }
 
     function toggleSpecial() {

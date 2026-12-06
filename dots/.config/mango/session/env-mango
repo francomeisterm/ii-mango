@@ -1,0 +1,9 @@
+# Loaded by ~/.local/bin/mango-session after session/env, before mango starts.
+# (Was ~/.config/uwsm/env-mango while the session ran under uwsm.)
+# HDR needs the Vulkan renderer (wl-only build). Only read at startup.
+export WLR_RENDERER=vulkan
+# Own builds and scripts (mango, mmsg, sdr-nits, ...). mango-session exports PATH to systemd/dbus and restores it on exit.
+export PATH="$HOME/.local/bin:$PATH"
+
+# gamescope-session leaves this empty in the user manager, which hides all portal backends.
+unset XDG_DESKTOP_PORTAL_DIR

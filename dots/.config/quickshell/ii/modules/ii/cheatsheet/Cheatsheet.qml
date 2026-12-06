@@ -28,7 +28,7 @@ Scope { // Scope
         id: cheatsheetLoader
         active: false
         // mango: re-read the config's binds on open (no config-reload event to follow)
-        onActiveChanged: if (active && Hyprland.isMango) HyprlandKeybinds.reload()
+        onActiveChanged: if (active) HyprlandKeybinds.reload()
 
         sourceComponent: PanelWindow { // Window
             id: cheatsheetRoot

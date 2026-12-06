@@ -3,19 +3,17 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.I3
 import qs.modules.compat
 
 /**
- * Scroll port of upstream's "Configs Hyprland" service.
+ * mango port of upstream's "Configs Hyprland" service.
  *
- * Upstream writes Hyprland keywords into a Lua overrides file. Scroll has no such
- * thing, so the Hyprland keys ii toggles are translated into runtime Scroll commands,
- * and the overrides are kept in memory (they don't survive a Scroll reload or relogin).
- * Keys with no Scroll equivalent are remembered (so toggles show the right state) but
- * otherwise ignored. Resetting a key that changed something runs `reload`, which
- * restores ~/.config/scroll/config, then re-applies the remaining overrides.
- * Under mango the keys become `setoption` dispatches and the reset is `reload_config`.
+ * Upstream writes Hyprland keywords into a Lua overrides file. mango has no such thing,
+ * so the Hyprland keys ii toggles become runtime `setoption` dispatches, and the
+ * overrides are kept in memory (they don't survive a mango reload or relogin). Keys with
+ * no mango equivalent are remembered (so toggles show the right state) but otherwise
+ * ignored. Resetting a key that changed something runs `reload_config`, which restores
+ * ~/.config/mango, then re-applies the remaining overrides.
  */
 Singleton {
     id: root
@@ -35,24 +33,6 @@ Singleton {
 
     function _bool(v) {
         return !(v === 0 || v === "0" || v === false || v === "false" || v === "no");
-    }
-
-    // Returns a Scroll command for a Hyprland key, or "" if there's no equivalent.
-    function translate(key, value) {
-        switch (key) {
-        case "general:gaps_in":
-            return `gaps inner all set ${parseInt(value)}`;
-        case "general:gaps_out":
-            return `gaps outer all set ${parseInt(value)}`;
-        case "general:border_size":
-            return `[all] border pixel ${parseInt(value)}`;
-        case "decoration:blur:enabled":
-            return `[all] window_blur ${root._bool(value) ? "on" : "off"}`;
-        case "general:allow_tearing":
-            return `[all] allow_tearing ${root._bool(value) ? "yes" : "no"}`;
-        default:
-            return "";
-        }
     }
 
     // mango: Hyprland key -> list of "setoption,<key>,<value>" dispatches
@@ -81,7 +61,7 @@ Singleton {
     }
 
     function _changes(key, value) {
-        return Hyprland.isMango ? root.translateMango(key, value).length > 0 : root.translate(key, value).length > 0;
+        return root.translateMango(key, value).length > 0;
     }
 
     function valueOf(key) {
@@ -93,19 +73,8 @@ Singleton {
     }
 
     function _apply(entries) {
-        if (Hyprland.isMango) {
-            for (let key in entries)
-                root.translateMango(key, entries[key]).forEach(d => Mango.dispatch(d));
-            return;
-        }
-        const cmds = [];
-        for (let key in entries) {
-            const c = root.translate(key, entries[key]);
-            if (c.length > 0)
-                cmds.push(c);
-        }
-        if (cmds.length > 0)
-            I3.dispatch(cmds.join("; "));
+        for (let key in entries)
+            root.translateMango(key, entries[key]).forEach(d => Mango.dispatch(d));
     }
 
     function set(key: string, value: var) {

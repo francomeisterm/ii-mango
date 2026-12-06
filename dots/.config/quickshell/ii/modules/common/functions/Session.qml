@@ -28,25 +28,9 @@ Singleton {
 
     function logout() {
         closeAllWindows();
-        // Scroll port: end the uwsm session (falls back to exiting the compositor directly),
-        // same as wlogout's logout
-        if (Hyprland.isMango) {
-            logoutProc.running = true;
-        } else {
-            Quickshell.execDetached(["bash", "-c", "uwsm stop || scrollmsg exit"]);
-        }
-    }
-
-    // mango: `uwsm stop` when the session is uwsm-managed, else quit mango over its socket
-    // (mmsg may not be on PATH). `uwsm stop` exits 0 even when no uwsm compositor runs, so
-    // check for its unit first; the native session (mango-session.target) has none.
-    Process {
-        id: logoutProc
-        command: ["bash", "-c", "systemctl --user is-active --quiet 'wayland-wm@*.service' && uwsm stop"]
-        onExited: (code, status) => {
-            if (code !== 0)
-                Mango.dispatch("quit");
-        }
+        // Quit mango over its socket (mmsg may not be on PATH); mango-session then stops
+        // the session targets
+        Mango.dispatch("quit");
     }
 
     function launchTaskManager() {

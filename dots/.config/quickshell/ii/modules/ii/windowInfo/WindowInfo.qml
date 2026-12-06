@@ -15,7 +15,7 @@ import qs.modules.compat
 
 /**
  * Window info panel (idea from caelestia-shell's windowinfo): live preview of a
- * window, its details from the compositor (Scroll's tree / mango's clients), and actions (float/tile, fullscreen,
+ * window, its details from the compositor (mango's clients), and actions (float/tile, fullscreen,
  * sticky, move to workspace, close).
  * Opened by right-clicking the window title in the bar, or:
  *   qs -c ii ipc call windowInfo toggle
