@@ -311,7 +311,8 @@ Scope {
                                         if (wsButton.current)
                                             return;
                                         root.run("move", wsNum);
-                                        Hyprland.focusWorkspace(wsNum);
+                                        // mango's tags are per monitor: follow the window to its own monitor
+                                        Hyprland.focusWorkspace(wsNum, HyprlandData.monitors[root.client?.monitor ?? -1]?.name ?? "");
                                     }
                                     contentItem: StyledText {
                                         horizontalAlignment: Text.AlignHCenter

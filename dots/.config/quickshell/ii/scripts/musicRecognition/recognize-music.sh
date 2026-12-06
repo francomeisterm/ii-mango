@@ -27,7 +27,8 @@ else
     exit 1
 fi
 
-if [ -z "$AUDIO_DEVICE" ] || ! pactl list short sources | grep -q "$AUDIO_DEVICE"; then
+# Exact name match (a regex grep let "a.b" match "axb" and partial names)
+if [ -z "$AUDIO_DEVICE" ] || ! pactl list short sources | awk -v d="$AUDIO_DEVICE" '$2 == d { f = 1 } END { exit !f }'; then
     exit 1
 fi
 

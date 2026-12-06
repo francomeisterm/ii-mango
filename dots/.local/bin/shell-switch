@@ -51,11 +51,22 @@ dpms() {
     fi
 }
 
+# Launch in a uwsm app scope in a uwsm session; mango's native session (no uwsm unit) gets
+# a plain background process instead. stop_all still finds those by argv.
+uwsm_session() { systemctl --user is-active --quiet 'wayland-wm@*.service'; }
+app() {
+    if uwsm_session; then
+        uwsm app -- "$@"
+    else
+        "$@"
+    fi
+}
+
 start_ii_qs() {
     # ddcutil shim first: ii's brightness slider runs ddcutil, which the shim turns into
     # Scroll's sdr_nits while HDR is on. The venv holds ii's python (colors, region selector).
     # shellcheck disable=SC2046
-    uwsm app -- env $(qs_env) PATH="$HOME/.local/lib/noctalia-ddc-scroll:$PATH:$HOME/.spicetify" \
+    app env $(qs_env) PATH="$HOME/.local/lib/noctalia-ddc-scroll:$PATH:$HOME/.spicetify" \
         ILLOGICAL_IMPULSE_VIRTUAL_ENV="$HOME/.local/state/quickshell/.venv" qs -c ii &
 }
 
@@ -63,7 +74,7 @@ start_ii() {
     start_ii_qs
     # Clipboard history for ii's clipboard overview (Super+V). After each copy, tell ii to reload
     # the list like upstream execs.lua does: ii only notices text copies on its own, not images (11/22).
-    command -v cliphist >/dev/null && command -v wl-paste >/dev/null && uwsm app -- wl-paste --watch \
+    command -v cliphist >/dev/null && command -v wl-paste >/dev/null && app wl-paste --watch \
         bash -c 'cliphist store && qs -c ii ipc call cliphistService update >/dev/null 2>&1' &
     start_ii_idle
 }
@@ -73,7 +84,7 @@ start_ii_idle() {
     # Idle: lock after 10 min, screen off after 15 min (back on at any input). No auto-suspend:
     # this desktop runs downloads, Sunshine streams and backups unattended.
     # Apps holding an idle inhibitor (video, fullscreen games via the steam_app rule) pause the timers.
-    command -v swayidle >/dev/null && uwsm app -- swayidle -w \
+    command -v swayidle >/dev/null && app swayidle -w \
         lock 'qs -c ii ipc call shortcut trigger lock' \
         before-sleep 'loginctl lock-session' \
         after-resume 'qs -c ii ipc call shortcut trigger lockFocus' \
@@ -88,7 +99,7 @@ stop_all() {
     local pids scopes p cg
     pids=$(ps -eo pid=,args= | awk '$2=="qs" && $3=="-c" && $4=="ii" {print $1}
         $2=="wl-paste" && $3=="--watch" {print $1}
-        $2=="swayidle" {print $1}')
+        $2=="swayidle" || $2=="/usr/bin/swayidle" {print $1}')
     scopes=""
     for p in $pids; do
         cg=$(cut -d: -f3 "/proc/$p/cgroup" 2>/dev/null); cg=${cg##*/}
@@ -102,7 +113,12 @@ stop_all() {
 require_ii() {
     # ii can't load at all without these (a missing QML module fails the whole config)
     local missing=()
-    [[ -d /usr/lib/qt6/qml/org/kde/syntaxhighlighting ]] || missing+=(syntax-highlighting)
+    # Arch: /usr/lib/qt6, Fedora/openSUSE: /usr/lib64/qt6 (or qt6/qml under lib64)
+    local q found=
+    for q in /usr/lib/qt6/qml /usr/lib64/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/qml; do
+        [[ -d $q/org/kde/syntaxhighlighting ]] && found=1
+    done
+    [[ -n $found ]] || missing+=(syntax-highlighting)
     fc-list | grep -qi "Material Symbols Rounded" || missing+=(ttf-material-symbols-variable)
     command -v wl-paste >/dev/null || missing+=(wl-clipboard)
     [[ -e $HOME/.config/quickshell/ii/shell.qml ]] || missing+=("~/.config/quickshell/ii")

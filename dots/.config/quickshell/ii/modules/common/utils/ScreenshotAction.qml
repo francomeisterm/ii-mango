@@ -23,7 +23,9 @@ Singleton {
     }
 
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
-    property string fileUploadApiEndpoint: "https://uguu.se/upload" // dead (NXDOMAIN); only non-Lens engines still use it
+    // Upload host for the uploadbyurl-style engines (not Lens). uguu.se is gone (NXDOMAIN,
+    // 2026-12); Litterbox keeps the file for 1 hour and answers with the bare URL.
+    property string fileUploadApiEndpoint: "https://litterbox.catbox.moe/resources/internals/api.php"
     readonly property string lensSearchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/images/lens-search.sh`)
 
     function getCommand(x, y, width, height, screenshotPath, action, saveDir = "") {
@@ -39,7 +41,7 @@ Singleton {
         const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
         const uploadAndGetUrl = (filePath) => {
-            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
+            return `curl -sSf -m 30 -F reqtype=fileupload -F time=1h -F fileToUpload=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint}`
         }
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
@@ -73,7 +75,11 @@ Singleton {
                         + `|| notify-send -a 'Google Lens' 'Image search failed' 'Could not prepare the screenshot for Google Lens'; `
                         + `${cleanup}`]
                 }
-                return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
+                // Bash variables are written $url, not ${url}: this is a JS template literal.
+                return ["bash", "-c", `${cropInPlace} && url=$(${uploadAndGetUrl(screenshotPath)}) && [[ $url == https://* ]] `
+                    + `&& xdg-open "${root.imageSearchEngineBaseUrl}$(jq -rn --arg u "$url" '$u|@uri')" `
+                    + `|| notify-send -a 'Image search' 'Image search failed' 'Could not upload the screenshot'; `
+                    + `${cleanup}`]
                 break;
             case ScreenshotAction.Action.CharRecognition:
                 return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
