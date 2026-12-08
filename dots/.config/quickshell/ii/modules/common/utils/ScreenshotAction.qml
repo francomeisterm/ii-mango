@@ -82,7 +82,13 @@ Singleton {
                     + `${cleanup}`]
                 break;
             case ScreenshotAction.Action.CharRecognition:
-                return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
+                // Upstream copied silently, even when nothing was recognized. Now: copy only real
+                // text and say so; the preview is markup-escaped (ii renders bodies as rich text).
+                return ["bash", "-c", `${cropInPlace} && text=$(tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') 2>/dev/null); `
+                    + `if [[ $text =~ [^[:space:]] ]]; then printf '%s' "$text" | wl-copy && `
+                    + `notify-send -a 'Text extractor' -i edit-copy 'Text copied' "$(printf '%s' "$text" | head -c 400 | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g')"; `
+                    + `else notify-send -a 'Text extractor' 'No text found' 'Nothing readable in the selected region'; fi; `
+                    + `${cleanup}`]
                 break;
             case ScreenshotAction.Action.Record:
                 return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}'`]

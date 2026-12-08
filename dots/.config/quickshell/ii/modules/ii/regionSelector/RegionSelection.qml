@@ -315,6 +315,11 @@ PanelWindow {
         Keys.onPressed: (event) => { // Esc to close
             if (event.key === Qt.Key_Escape) {
                 root.dismiss();
+            } else if (event.key === Qt.Key_T) { // Text extractor on/off (screenshot mode only)
+                if (root.action === RegionSelection.SnipAction.CharRecognition)
+                    root.action = RegionSelection.SnipAction.Copy;
+                else if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit)
+                    root.action = RegionSelection.SnipAction.CharRecognition;
             }
         }
     }

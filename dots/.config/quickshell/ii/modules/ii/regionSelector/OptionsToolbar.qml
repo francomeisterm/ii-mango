@@ -34,4 +34,21 @@ Toolbar {
             root.selectionMode = currentIndex === 0 ? RegionSelection.SelectionMode.RectCorners : RegionSelection.SelectionMode.Circle;
         }
     }
+
+    // Text extractor: switches a screenshot snip to OCR (tesseract >> clipboard) and back.
+    // Hidden for Lens search and recording, which keep their own action. T toggles it too.
+    IconToolbarButton {
+        implicitHeight: 40
+        visible: root.action === RegionSelection.SnipAction.Copy
+            || root.action === RegionSelection.SnipAction.Edit
+            || root.action === RegionSelection.SnipAction.CharRecognition
+        toggled: root.action === RegionSelection.SnipAction.CharRecognition
+        text: "document_scanner"
+        onClicked: {
+            root.action = toggled ? RegionSelection.SnipAction.Copy : RegionSelection.SnipAction.CharRecognition;
+        }
+        StyledToolTip {
+            text: Translation.tr("Extract text (T)")
+        }
+    }
 }
