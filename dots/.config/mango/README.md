@@ -15,7 +15,7 @@ files listed below.
 | `env.conf` | `WLR_RENDERER=vulkan` (also in `session/env-mango`) |
 | `monitors.conf` | DP-1 280 Hz, HDR + EDID luminance, `hdr_depth`, tearing |
 | `look.conf` | Gaps, border, radius, colors, cursor, dim, shadows, blur, animations, overviews |
-| `layout.conf` | Tile (mango default) layout, scroller settings, tags, special workspace, scratchpads, focus behaviour |
+| `layout.conf` | Tile (mango default) layout, scroller settings, tags, scratchpads, focus behaviour |
 | `input.conf` | Keyboard, mouse, PRO X 2 device rule |
 | `rules.conf` | Window rules (floats, games, tags, scratchpads) and ii layer rules |
 | `binds.conf` | Window/workspace/media binds (Scroll's `config` binds) |
@@ -81,10 +81,9 @@ Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 | `mode virtual-machine` | `key_mode=virtual-machine` + `scripts/vm-mode.sh` |
 | `reload` | `reload_config` (and auto-reload on save) |
 | `uwsm stop` | `quit` (Super+Shift+E, ii's and wlogout's logout) |
-| Super+S special workspace (special-ws.sh) | `toggle_special_tag` (tag 0: a tiled overlay, `special_dim=0.2`, 10 px gaps) |
-| Super+Alt+S send to/from special | `tag_special_tag` |
+| Super+S special workspace, Super+Alt+S (special-ws.sh) | removed 12-09 (unused) |
 | Super+` dropterm (dropterm script + scratchpad-lock.sh) | `toggle_named_scratchpad,^kitty-dropterm$,…` + rule `is_named_scratchpad:1,stay_focused:1,width:0.7,height:0.55` |
-| special:music / communication / sysmon (special-ws.sh app) | named scratchpads for `spotify`, `vesktop`, `btop-special` (Super+Alt+M, Super+Shift+D, Ctrl+Shift+Esc) |
+| special:music / communication / sysmon (special-ws.sh app) | removed 12-09; Ctrl+Shift+Esc opens `kitty -1 btop` as a normal window |
 | `assign … workspace number 4/5` | `window_rule=tags:4` / `tags:5` |
 | `for_window … floating enable, resize set …, move position …` | `is_floating:1,width:…,height:…,offset_x/offset_y` |
 | games: `fullscreen enable, allow_tearing yes, inhibit_idle fullscreen` | `is_fullscreen:1` (titled window only), `force_tearing:1`, `idle_inhibit_when_focus:1` |
@@ -109,14 +108,9 @@ Check after edits, as furansi (`~` and `./` resolve against `$HOME`):
 
 ## Intentional differences and losses
 
-- **Numbered special workspaces 1-10 (Ctrl+Super+N, Ctrl+Super+Shift+N).**
-  - mango has a single special workspace, so every number opens or sends to that one. The binds stay for muscle memory.
-  - Separate groups would need tags beyond `tag_num`, which the workspace overview would then show as normal tags.
-  - Scroll's 5-window cap and its close-when-empty behaviour are gone.
-- **App specials are floating scratchpads, not tiled special workspaces.**
-  - They open at 95% × 93% with no dimmed backdrop.
-  - Only one scratchpad shows at a time (`single_scratchpad=1`), as with Scroll's specials.
-  - The ii bar's special-workspace pill won't show for them.
+- **Special workspaces (Caelestia-style) removed 12-09.** Super+S, Super+Alt+S, Ctrl+Super+(Shift+)0-9 and the
+  Spotify/Vesktop/btop app specials (Super+Alt+M, Super+Shift+D) are gone; Spotify and Vesktop open as normal windows.
+  Restore from git history (commit before "mango: drop the special workspaces") if wanted.
 - **Dropterm focus lock.**
   - `stay_focused` keeps new windows and activation requests from taking the focus.
   - A mouse click on another window still moves the focus. Scroll's `mode scratchpad` also blocked the keyboard.

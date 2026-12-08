@@ -11,8 +11,8 @@
 # shell-switch (~/.local/bin, from ii-mango) starts ii, the clipboard watcher and swayidle;
 # the screen-off timeout uses mmsg sleep_monitor.
 "$HOME/.local/bin/shell-switch" --start
-# Scroll's scratchpad-lock.sh and special-ws.sh daemons aren't needed: the dropdown terminal
-# keeps the focus via stay_focused, and the special workspace / app scratchpads are built in.
+# Scroll's scratchpad-lock.sh daemon isn't needed: the dropdown terminal keeps the focus via
+# stay_focused.
 # Audio effects in the background, like ii upstream execs.lua (11/22). Service mode keeps the
 # effects running with no window; open the window from the app launcher, `easyeffects -q` quits.
 # Wait (max 15s) for ii's tray watcher first: EasyEffects 8 (Qt) only registers its tray icon
