@@ -21,9 +21,12 @@ Singleton {
         return "wifi-4";
     }
 
+    // App icons that have a Win11-style replacement in assets/icons/fluent/<icon>.svg (taskbar uses these instead of the icon theme)
+    property list<string> customAppIcons: ["org.xfce.thunar", "kitty"]
+
     property string internetIcon: {
         if (Network.ethernet)
-            return "ethernet";
+            return "desktop"; // Win11-style monitor icon; upstream ethernet.svg is a cellular-bars glyph
         if (Network.wifiEnabled) {
             const strength = Network.networkStrength;
             return wifiIconForStrength(strength);

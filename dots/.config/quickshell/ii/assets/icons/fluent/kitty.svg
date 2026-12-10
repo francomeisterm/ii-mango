@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- Win11-style terminal icon for kitty on the waffle taskbar (original drawing) -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B3B3B"/>
+      <stop offset="1" stop-color="#1F1F1F"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5E5E5E"/>
+      <stop offset="1" stop-color="#4A4A4A"/>
+    </linearGradient>
+    <linearGradient id="prompt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D6D6D6"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="7" width="40" height="34" rx="4" fill="url(#body)"/>
+  <path d="M8 7h32a4 4 0 0 1 4 4v3H4v-3a4 4 0 0 1 4-4z" fill="url(#bar)"/>
+  <rect x="4.5" y="7.5" width="39" height="33" rx="3.5" fill="none" stroke="#FFFFFF" stroke-opacity=".12"/>
+  <path d="M12 21.5l6.5 5-6.5 5" fill="none" stroke="url(#prompt)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22 32.5h10" stroke="#3FA9F5" stroke-width="3" stroke-linecap="round"/>
+</svg>
