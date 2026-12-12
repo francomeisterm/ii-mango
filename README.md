@@ -146,7 +146,7 @@ For the shell itself, see the [illogical-impulse documentation](https://ii.clsty
 
 ## Credits
 
-- [end-4](https://github.com/end-4/dots-hyprland) and contributors, for illogical-impulse
+- [end-4](https://github.com/end-4/dots-hyprland) and contributors, for illogical-impulse. Their [original README](.github/README.upstream.md) has screenshots and the full credits.
 - [mangowm](https://github.com/mangowm/mango), for mango
 - [Quickshell](https://quickshell.org)
 
