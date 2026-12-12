@@ -35,7 +35,7 @@ AppButton {
     multiple: appEntry.toplevels.length > 1
     checked: active
     iconName: AppSearch.guessIcon(appEntry.appId)
-    tryCustomIcon: false
+    tryCustomIcon: WIcons.customAppIcons.includes(iconName)
     
     onHoverTimedOut: {
         root.hoverPreviewRequested()

@@ -31,7 +31,8 @@ BarButton {
                 id: internetHoverArea
                 iconItem: FluentIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    icon: "wifi-1"
+                    // dim backdrop shows wifi strength; on ethernet use the same glyph so nothing peeks through
+                    icon: Network.ethernet ? WIcons.internetIcon : "wifi-1"
                     color: Looks.colors.inactiveIcon
 
                     FluentIcon {
