@@ -88,7 +88,27 @@ Singleton {
     // gamma ramp is dropped as soon as it exits, so "off" = not running.
     // Note: untested on the HDR output (Scroll's patched wlroots), same as DMS's night light.
 
-    readonly property bool needsGammastep: root.temperatureActive || root.gamma < 100
+    // Held off for a while by other tools (HDR calibration, like KDE does):
+    // `qs -c ii ipc call nightLight inhibit` ... `uninhibit`
+    property bool inhibited: false
+    readonly property bool needsGammastep: !root.inhibited && (root.temperatureActive || root.gamma < 100)
+
+    IpcHandler {
+        target: "nightLight"
+
+        function inhibit(): void {
+            root.inhibited = true;
+        }
+        function uninhibit(): void {
+            root.inhibited = false;
+        }
+        function toggle(): void {
+            root.toggleTemperature();
+        }
+        function status(): string {
+            return `${root.temperatureActive ? "on" : "off"}${root.inhibited ? " (inhibited)" : ""}`;
+        }
+    }
     readonly property int effectiveTemperature: root.temperatureActive ? root.colorTemperature : 6500
 
     Process {
