@@ -116,7 +116,9 @@ Singleton {
         // Driven only by restartGammastep(). A `running: root.needsGammastep` binding here was
         // destroyed by the first imperative assignment, so "off" never stopped the process.
         running: false
-        command: ["gammastep", "-m", "wayland", "-P", "-O", `${root.effectiveTemperature}`, "-b", `${(root.gamma / 100).toFixed(2)}`]
+        // setpriv --pdeathsig: dies with qs (logout, crash, restart) instead of
+        // living on as an orphan that fights the next session's night light
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "gammastep", "-m", "wayland", "-P", "-O", `${root.effectiveTemperature}`, "-b", `${(root.gamma / 100).toFixed(2)}`]
         onExited: (code, status) => {
             // 15 = our own SIGTERM on restart/stop
             if (root.needsGammastep && code !== 0 && code !== 15)

@@ -163,7 +163,8 @@ Singleton {
     Process {
         id: subscriber
         running: true
-        command: ["nmcli", "monitor"]
+        // setpriv --pdeathsig: dies with qs instead of piling up as an orphan
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "nmcli", "monitor"]
         stdout: SplitParser {
             onRead: {
                 root.update();
