@@ -1,6 +1,8 @@
 #version 440
 // Liquid glass: rounded-rect SDF -> curved bezel -> Snell refraction -> blur + dispersion -> rim light.
 // Build: /usr/lib/qt6/bin/qsb --qt6 -o liquidglass.frag.qsb liquidglass.frag
+// Uses techniques also found in liquidglass.frag from MacShell (https://github.com/0-ss/MacShell),
+// Copyright (c) 2026 Rickky, MIT licence: licenses/MIT-MacShell.txt
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
