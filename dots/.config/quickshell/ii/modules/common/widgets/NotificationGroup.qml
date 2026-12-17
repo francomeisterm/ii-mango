@@ -126,6 +126,12 @@ MouseArea { // Notification group area
         radius: Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 
+        GlassRim { // Popups float over the desktop; cards inside the sidebar don't need it
+            anchors.fill: parent
+            radius: background.radius
+            active: root.popup
+        }
+
         Behavior on anchors.leftMargin {
             enabled: !dragManager.dragging
             NumberAnimation {

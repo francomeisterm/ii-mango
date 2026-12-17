@@ -121,6 +121,7 @@ Singleton {
                     property bool automatic: true
                     property real backgroundTransparency: 0.11
                     property real contentTransparency: 0.57
+                    property bool glassRim: true // light rim + sheen on translucent panels (GlassRim.qml)
                 }
                 property JsonObject wallpaperTheming: JsonObject {
                     property bool enableAppsAndShell: true

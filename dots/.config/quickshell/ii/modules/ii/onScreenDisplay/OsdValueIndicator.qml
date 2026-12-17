@@ -34,6 +34,11 @@ Item {
         radius: Appearance.rounding.full
         color: Appearance.colors.colLayer0
 
+        GlassRim {
+            anchors.fill: parent
+            radius: valueIndicator.radius
+        }
+
         implicitWidth: valueRow.implicitWidth
         implicitHeight: valueRow.implicitHeight
 

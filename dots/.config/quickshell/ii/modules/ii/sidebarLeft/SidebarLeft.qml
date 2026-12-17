@@ -175,6 +175,14 @@ Scope { // Scope
                 // Hug: square, the concave corners below join it to the bar and the screen edge
                 radius: panelWindow.hug ? 0 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
+                GlassRim { // Hug: only the right edge faces the screen content
+                    anchors.fill: parent
+                    radius: sidebarLeftBackground.radius
+                    rimTop: !panelWindow.hug
+                    rimBottom: !panelWindow.hug
+                    rimLeft: !panelWindow.hug
+                }
+
                 Behavior on width {
                     animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
                 }

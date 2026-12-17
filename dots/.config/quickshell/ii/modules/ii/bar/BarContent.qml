@@ -45,6 +45,18 @@ Item { // Bar content region
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
+
+        GlassRim { // Hug/rect bar: rim only on the edge facing the screen content
+            anchors.fill: parent
+            radius: barBackground.radius
+            active: Config.options.bar.showBackground
+            readonly property bool floating: Config.options.bar.cornerStyle === 1
+            rimTop: floating || Config.options.bar.bottom
+            rimBottom: floating || !Config.options.bar.bottom
+            rimLeft: floating
+            rimRight: floating
+            sheen: floating // On a full-width hug bar the sheen just reads as a stripe
+        }
     }
 
     FocusedScrollMouseArea { // Left side | scroll to change brightness
