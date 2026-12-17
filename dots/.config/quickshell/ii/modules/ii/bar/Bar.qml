@@ -65,7 +65,7 @@ Scope {
                 // Scroll: blur behind the bar background (ext-background-effect-v1). Hyprland does
                 // this with a layerrule; Scroll only blurs what the client asks for.
                 // Hug style: the bar plus its two concave corners (square minus a circle).
-                BackgroundEffect.blurRegion: bar.showBarBackground ? barBlurRegion : null
+                BackgroundEffect.blurRegion: bar.showBarBackground && !barContent.liquid ? barBlurRegion : null
                 Region {
                     id: barBlurRegion
                     item: barBlurItem
