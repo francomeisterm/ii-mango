@@ -41,7 +41,11 @@ Item { // Bar content region
             fill: parent
             margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
         }
-        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
+        // The bar's text is small and sits on whatever the wallpaper is, so its glass is thicker
+        // than the panels': at most 35% see-through
+        color: Config.options.bar.showBackground
+            ? ColorUtils.transparentize(Appearance.colors.colLayer0Base, Math.min(Appearance.backgroundTransparency, 0.35))
+            : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
