@@ -46,6 +46,9 @@ meson setup build -Dbuildtype=release && ninja -C build
 install -Dm755 -t ~/.local/bin build/mango build/mmsg
 ```
 
+> [!IMPORTANT]
+> Updating? Rebuild mango from `hdr-effects` first. The mango config uses options that only newer builds know, and an older build reports them, for example `Unknown layer rule option: blur_lens`.
+
 The stock `mangowm` package is not tested with this config, and the SDR brightness control will not work on it. To try it, link it to where the session expects it:
 
 ```sh
