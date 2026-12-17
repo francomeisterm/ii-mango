@@ -25,7 +25,8 @@ Scope {
         // while this window is still unmapped (GlassScreenshot); the slide starts once it is
         // done. The window ignores other exclusive zones and keeps clear of the bar with its
         // own top margin, so its position on the output is known: screenshot and glass line up.
-        readonly property bool liquid: Appearance.liquidGlass && !root.hug && Appearance.barReserved !== null
+        readonly property bool liquidWanted: Appearance.liquidGlass && !root.hug && Appearance.barReserved !== null
+        readonly property bool liquid: liquidWanted && glassArmed
         readonly property bool opening: GlobalStates.sidebarRightOpen && (glassShot.done || !liquid)
         // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
         readonly property var keepClear: liquid ? Appearance.barReserved : ({ top: 0, bottom: 0, left: 0, right: 0 })
@@ -49,6 +50,23 @@ Scope {
             if (!liquid)
                 glassShot.stop();
         }
+        // Glass turns on only while the panel is hidden: shown, it has no screenshot to refract
+        // (it can't take one of itself), and it would close while waiting for one. Turning glass
+        // off takes effect at once. Glass mode has its own layer namespace, so the
+        // compositor's glass rules (no blur, shadow or slide) leave the normal sidebar alone.
+        // Quickshell can't change the namespace of a live layer surface; the window is deleted
+        // while hidden, so the namespace is set only then and is in place when it is shown again.
+        property bool glassArmed: false
+        property bool glassNamespace: false
+        function syncGlass() {
+            if (!visible) {
+                glassArmed = liquidWanted;
+                glassNamespace = liquidWanted;
+            } else if (!liquidWanted) {
+                glassArmed = false;
+            }
+        }
+        onLiquidWantedChanged: syncGlass()
         GlassScreenshot {
             id: glassShot
             screen: panelWindow.screen
@@ -74,14 +92,17 @@ Scope {
             exclusiveZone = 0;
             exclusionMode = liquid ? ExclusionMode.Ignore : ExclusionMode.Normal;
         }
-        Component.onCompleted: syncExclusion()
+        Component.onCompleted: {
+            syncExclusion();
+            syncGlass();
+        }
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
         }
 
         implicitWidth: sidebarWidth
-        WlrLayershell.namespace: "quickshell:sidebarRight"
+        WlrLayershell.namespace: glassNamespace ? "quickshell:sidebarRightGlass" : "quickshell:sidebarRight"
         // Scroll: blur behind the background (see BlurRegion)
         BackgroundEffect.blurRegion: BlurRegion {
             target: panelWindow.liquid ? null : sidebarContentLoader
@@ -106,6 +127,7 @@ Scope {
         }
         onVisibleChanged: {
             syncFocusGrab();
+            syncGlass();
             if (!visible && liquid)
                 glassShot.stop();
         }

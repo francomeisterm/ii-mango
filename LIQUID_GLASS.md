@@ -72,13 +72,20 @@ In `dots/.config/mango/rules.conf`, after the animation rules:
 
 ```
 layer_rule=blur_lens:1,layer_name:^quickshell:(onScreenDisplay|notificationPopup)$
-layer_rule=no_blur:1,no_shadow:1,no_animation:1,layer_name:^quickshell:(sidebarLeft|sidebarRight)$
+layer_rule=no_blur:1,no_shadow:1,no_animation:1,layer_name:^quickshell:sidebar(Left|Right)Glass$
 layer_rule=no_blur:1,no_shadow:1,layer_name:^quickshell:bar$
 ```
 
-No slide on the sidebars: it would move them after their shot. With
-`liquidGlass` off they still blur, through the blur region they ask for
-(ext-background-effect), but open without a slide or a compositor shadow.
+In glass mode the sidebars use their own layer namespaces,
+`quickshell:sidebarLeftGlass` and `quickshell:sidebarRightGlass`: no compositor
+blur, shadow or slide there (a slide would move them after their shot). With
+`liquidGlass` off they keep `quickshell:sidebarLeft` / `quickshell:sidebarRight`
+and the usual slide, blur and shadow. The namespace changes only while a sidebar
+is hidden, so turning glass on takes effect the next time it opens; turning it
+off (or pinning the left sidebar) applies at once. The bar keeps
+`quickshell:bar`; with glass off its rule changes nothing visible: the bar still
+blurs through its blur region, and `layer_shadows=0` already leaves layers
+without a compositor shadow.
 `dots/.config/mango/look.conf` holds the lighter blur (radius 5, brightness 1.1)
 and the `blur_lens_*` values.
 

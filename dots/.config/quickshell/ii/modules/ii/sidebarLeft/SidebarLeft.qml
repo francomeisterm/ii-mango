@@ -97,7 +97,8 @@ Scope { // Scope
             // Liquid glass, as in SidebarRight.qml: one screenshot per open, slide once it is done,
             // position known through ExclusionMode.Ignore + own top margin. Not when pinned: a
             // pinned sidebar reserves space, so it keeps the normal exclusion and plain fill.
-            readonly property bool liquid: Appearance.liquidGlass && !hug && !root.pin && Appearance.barReserved !== null
+            readonly property bool liquidWanted: Appearance.liquidGlass && !hug && !root.pin && Appearance.barReserved !== null
+            readonly property bool liquid: liquidWanted && glassArmed
             readonly property bool opening: GlobalStates.sidebarLeftOpen && (glassShot.done || !liquid)
             // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
             readonly property var keepClear: liquid ? Appearance.barReserved : ({ top: 0, bottom: 0, left: 0, right: 0 })
@@ -150,7 +151,27 @@ Scope { // Scope
                 exclusiveZone = root.pin ? sidebarWidth : 0;
                 exclusionMode = liquid ? ExclusionMode.Ignore : ExclusionMode.Normal;
             }
-            Component.onCompleted: syncExclusion()
+            Component.onCompleted: {
+                syncExclusion();
+                syncGlass();
+            }
+            // Glass turns on only while the panel is hidden: shown, it has no screenshot to refract
+            // (it can't take one of itself), and it would close while waiting for one. Turning glass
+            // off (also pinning) takes effect at once. Glass mode has its own layer namespace, so the
+            // compositor's glass rules (no blur, shadow or slide) leave the normal sidebar alone.
+            // Quickshell can't change the namespace of a live layer surface; the window is deleted
+            // while hidden, so the namespace is set only then and is in place when it is shown again.
+            property bool glassArmed: false
+            property bool glassNamespace: false
+            function syncGlass() {
+                if (!visible) {
+                    glassArmed = liquidWanted;
+                    glassNamespace = liquidWanted;
+                } else if (!liquidWanted) {
+                    glassArmed = false;
+                }
+            }
+            onLiquidWantedChanged: syncGlass()
             onLiquidChanged: {
                 syncExclusion();
                 if (!liquid)
@@ -164,7 +185,7 @@ Scope { // Scope
                 }
             }
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
-            WlrLayershell.namespace: "quickshell:sidebarLeft"
+            WlrLayershell.namespace: glassNamespace ? "quickshell:sidebarLeftGlass" : "quickshell:sidebarLeft"
             // Scroll: blur behind the background (see BlurRegion)
             BackgroundEffect.blurRegion: BlurRegion { target: panelWindow.liquid ? null : sidebarLeftBackground }
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
@@ -191,6 +212,7 @@ Scope { // Scope
             }
             onVisibleChanged: {
                 syncFocusGrab();
+                syncGlass();
                 if (!visible && liquid)
                     glassShot.stop();
             }
