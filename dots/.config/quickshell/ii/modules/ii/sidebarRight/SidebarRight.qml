@@ -30,6 +30,8 @@ Scope {
         // Glass tiles: no panel slab and no screenshot; each item is a live GlassTile that the
         // compositor bends (mango blur_lens on the *Glass namespace, GlassTileRegion)
         readonly property bool glassTiles: liquid
+        // Keeps mango's lens luma in step with the theme (services/GlassLens.qml)
+        readonly property real lensLuma: GlassLens.luma
         readonly property bool opening: GlobalStates.sidebarRightOpen && (glassTiles || glassShot.done || !liquid)
         // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
         readonly property var keepClear: liquid ? Appearance.barReserved : ({ top: 0, bottom: 0, left: 0, right: 0 })
