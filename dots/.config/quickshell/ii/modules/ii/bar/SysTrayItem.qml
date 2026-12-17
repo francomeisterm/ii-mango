@@ -89,12 +89,65 @@ MouseArea {
         height: parent.height
     }
 
-    readonly property bool monochrome: Config.options.tray.monochromeIcons
+    // Template fill only for icons that are drawn as a shape: nearly monochrome and with
+    // enough transparent pixels around it. A colourful icon, or one on its own opaque
+    // background (it would turn into a solid blob), keeps its own colours. Unknown until the
+    // icon has been looked at (iconProbe): original colours until then.
+    property bool iconIsShape: false
+    readonly property bool monochrome: Config.options.tray.monochromeIcons && root.iconIsShape
         && !Config.options.tray.colorIconIds.some(id => {
             // Id or title: Electron apps (Vesktop) register a generic id
             const want = id.toLowerCase();
             return (root.item.id ?? "").toLowerCase().includes(want) || (root.item.title ?? "").toLowerCase().includes(want);
         })
+    Canvas {
+        id: iconProbe
+        // Painted once per icon off to the side, never shown
+        width: 24
+        height: 24
+        opacity: 0
+        enabled: false
+        property string src: trayIcon.source
+        property string loaded: ""
+        onSrcChanged: {
+            if (loaded !== "")
+                unloadImage(loaded);
+            loaded = src;
+            if (src !== "")
+                loadImage(src);
+        }
+        onImageLoaded: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+            if (loaded === "" || !isImageLoaded(loaded))
+                return;
+            ctx.drawImage(loaded, 0, 0, width, height);
+            const px = ctx.getImageData(0, 0, width, height).data;
+            let clear = 0, opaque = 0, chromaSum = 0, colourful = 0;
+            for (let i = 0; i < px.length; i += 4) {
+                const a = px[i + 3] / 255;
+                if (a < 0.1) {
+                    clear++;
+                    continue;
+                }
+                if (a < 0.5)
+                    continue;
+                opaque++;
+                const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+                const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+                chromaSum += chroma;
+                if (chroma > 0.25)
+                    colourful++;
+            }
+            const total = width * height;
+            // A grey or white shape with a little colour at the edges (a battery's level) still
+            // counts: mean chroma is what tells a coloured icon apart
+            root.iconIsShape = opaque > 0 && clear / total >= 0.3
+                && chromaSum / opaque < 0.12 && colourful / opaque < 0.25;
+        }
+    }
+
     Loader {
         active: root.monochrome
         anchors.fill: trayIcon
