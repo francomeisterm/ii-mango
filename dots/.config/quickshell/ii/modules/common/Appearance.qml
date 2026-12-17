@@ -71,6 +71,9 @@ Singleton {
     // Contrast the dim text keeps over that worst backdrop: 4.5:1 plus a margin for what the model
     // leaves out (the light-theme grey measured ~4/255 darker than this predicts)
     readonly property real glassSubtextContrast: 4.7
+    // Text keeps this far from a glass tile's edge: mango's lens bevel (blur_lens_width 22) clears
+    // part of the legibility near the edge; measured 21 px in it's back to the flat value
+    readonly property int glassTileTextInset: 20
 
     // Dim text on liquid glass (subtitles, placeholders, weekday labels): the dimmest mix of
     // text and surface colour that still gives glassSubtextContrast against the worst backdrop

@@ -85,7 +85,8 @@ GroupButton {
             centerIn: root.expandedSize ? undefined : parent
             fill: root.expandedSize ? parent : undefined
             leftMargin: root.horizontalPadding
-            rightMargin: root.horizontalPadding
+            // Glass: keep the text out of the lens bevel, where legibility is partly cleared
+            rightMargin: root.glassTile && root.expandedSize ? Appearance.glassTileTextInset : root.horizontalPadding
         }
 
         // Icon
