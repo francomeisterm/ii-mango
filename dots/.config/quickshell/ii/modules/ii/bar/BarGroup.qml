@@ -1,6 +1,8 @@
 import qs.modules.common
+import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 Item {
     id: root
@@ -9,9 +11,21 @@ Item {
     implicitWidth: vertical ? Appearance.sizes.baseVerticalBarWidth : (gridLayout.implicitWidth + padding * 2)
     implicitHeight: vertical ? (gridLayout.implicitHeight + padding * 2) : Appearance.sizes.baseBarHeight
     default property alias items: gridLayout.children
+    // Glass tiles (set by the bar window): the group is a live glass pill instead of a fill
+    readonly property bool glassTile: root.QsWindow.window?.glassTiles ?? false
+
+    GlassTile {
+        visible: root.glassTile
+        interactive: false
+        anchors.centerIn: parent
+        width: root.vertical ? 36 : parent.width
+        height: root.vertical ? parent.height : 36
+        radius: 18
+    }
 
     Rectangle {
         id: background
+        visible: !root.glassTile
         anchors {
             fill: parent
             topMargin: root.vertical ? 0 : 4

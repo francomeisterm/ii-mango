@@ -15,6 +15,11 @@ Item { // Bar content region
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     property real useShortenedForm: (Appearance.sizes.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (Appearance.sizes.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
+    // Glass tiles (floating bar with liquid glass, set by the bar window): no slab; the left and
+    // right sections each get a tile around their content, the centre BarGroups their own
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    readonly property real tileHeight: 36
+    readonly property real tilePad: 6
     readonly property int centerSideModuleWidth: (useShortenedForm == 2) ? Appearance.sizes.barCenterSideModuleWidthHellaShortened : (useShortenedForm == 1) ? Appearance.sizes.barCenterSideModuleWidthShortened : Appearance.sizes.barCenterSideModuleWidth
 
     component VerticalBarSeparator: Rectangle {
@@ -27,7 +32,7 @@ Item { // Bar content region
 
     // Background shadow
     Loader {
-        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow && !barGlass.visible
+        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow && !barGlass.visible && !root.glassTiles
         anchors.fill: barBackground
         sourceComponent: StyledRectangularShadow {
             anchors.fill: undefined // The loader's anchors act on this, and this should not have any anchor
@@ -46,7 +51,7 @@ Item { // Bar content region
     }
     LiquidGlass {
         id: barGlass
-        visible: root.liquid && glassWallpaper.ready
+        visible: root.liquid && glassWallpaper.ready && !root.glassTiles
         x: barBackground.x
         y: barBackground.y
         width: barBackground.width
@@ -86,16 +91,16 @@ Item { // Bar content region
         // The bar's text is small and sits on whatever the wallpaper is, so its glass is thicker
         // than the panels': at most 35% see-through
         readonly property color glassTint: ColorUtils.transparentize(Appearance.colors.colLayer0Base, Math.min(Appearance.backgroundTransparency, 0.35))
-        color: Config.options.bar.showBackground && !barGlass.visible ? glassTint : "transparent"
+        color: Config.options.bar.showBackground && !barGlass.visible && !root.glassTiles ? glassTint : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
-        border.width: Config.options.bar.cornerStyle === 1 && !barGlass.visible ? 1 : 0
+        border.width: Config.options.bar.cornerStyle === 1 && !barGlass.visible && !root.glassTiles ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
 
         GlassRim { // Rect bar: rim only on the edge facing the screen content. Not on the hug bar,
             // where a line along its bottom would stop short at the concave corners
             anchors.fill: parent
             radius: barBackground.radius
-            active: Config.options.bar.showBackground && Config.options.bar.cornerStyle !== 0 && !barGlass.visible
+            active: Config.options.bar.showBackground && Config.options.bar.cornerStyle !== 0 && !barGlass.visible && !root.glassTiles
             readonly property bool floating: Config.options.bar.cornerStyle === 1
             rimTop: floating || Config.options.bar.bottom
             rimBottom: floating || !Config.options.bar.bottom
@@ -135,6 +140,19 @@ Item { // Bar content region
             anchors.verticalCenter: parent.verticalCenter
         }
 
+        GlassTile { // Glass tiles: the sidebar button and the window title
+            id: leftTile
+            readonly property bool hasTitle: activeWindowItem.visible && activeWindowItem.implicitWidth > 0
+            visible: root.glassTiles && (leftSidebarButton.visible || hasTitle)
+            interactive: false
+            radius: height / 2
+            height: root.tileHeight
+            anchors.verticalCenter: parent.verticalCenter
+            x: (leftSidebarButton.visible ? leftSidebarButton.x : activeWindowItem.x) - root.tilePad
+            width: (hasTitle ? activeWindowItem.x + Math.min(activeWindowItem.width, activeWindowItem.implicitWidth) + Appearance.glassTileTextInset - root.tilePad
+                : leftSidebarButton.x + leftSidebarButton.width) + root.tilePad - x
+        }
+
         RowLayout {
             id: leftSectionRowLayout
             anchors.fill: parent
@@ -148,6 +166,7 @@ Item { // Bar content region
             }
 
             ActiveWindow {
+                id: activeWindowItem
                 Layout.leftMargin: 10 + (leftSidebarButton.visible ? 0 : Appearance.rounding.screenRounding)
                 Layout.rightMargin: Appearance.rounding.screenRounding
                 Layout.fillWidth: true
@@ -164,7 +183,7 @@ Item { // Bar content region
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
         }
-        spacing: 4
+        spacing: root.glassTiles ? 10 : 4
 
         BarGroup {
             id: leftCenterGroup
@@ -183,7 +202,7 @@ Item { // Bar content region
         }
 
         VerticalBarSeparator {
-            visible: Config.options?.bar.borderless
+            visible: Config.options?.bar.borderless && !root.glassTiles
         }
 
         BarGroup {
@@ -208,7 +227,7 @@ Item { // Bar content region
         }
 
         VerticalBarSeparator {
-            visible: Config.options?.bar.borderless
+            visible: Config.options?.bar.borderless && !root.glassTiles
         }
 
         MouseArea {
@@ -273,6 +292,18 @@ Item { // Bar content region
             side: "right"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+        }
+
+        GlassTile { // Glass tiles: the tray and the indicators
+            id: rightTile
+            readonly property bool hasTray: sysTray.visible && sysTray.width > 0
+            visible: root.glassTiles && rightSidebarButton.visible
+            interactive: false
+            radius: height / 2
+            height: root.tileHeight
+            anchors.verticalCenter: parent.verticalCenter
+            x: (hasTray ? sysTray.x : rightSidebarButton.x) - root.tilePad
+            width: rightSidebarButton.x + rightSidebarButton.width + root.tilePad - x
         }
 
         RowLayout {
@@ -375,6 +406,7 @@ Item { // Bar content region
             }
 
             SysTray {
+                id: sysTray
                 visible: root.useShortenedForm === 0
                 Layout.fillWidth: false
                 Layout.fillHeight: true

@@ -14,6 +14,24 @@ Scope {
     id: bar
     property bool showBarBackground: Config.options.bar.showBackground
 
+    // Liquid glass on the floating bar: no slab, each section is a live glass tile (GlassTile,
+    // mango blur_lens on quickshell:barGlass). The bar is always mapped and a layer surface's
+    // namespace is fixed once mapped, so a change recreates the window instead
+    readonly property bool glassTilesWanted: Appearance.liquidGlass && bar.showBarBackground
+        && Config.options.bar.cornerStyle === 1
+    property bool glassTiles: glassTilesWanted
+    property bool recreating: false
+    onGlassTilesWantedChanged: {
+        bar.recreating = true;
+        bar.glassTiles = bar.glassTilesWanted;
+        recreateTimer.restart();
+    }
+    Timer {
+        id: recreateTimer
+        interval: 50
+        onTriggered: bar.recreating = false
+    }
+
     Variants {
         // For each monitor
         model: {
@@ -25,7 +43,7 @@ Scope {
         }
         LazyLoader {
             id: barLoader
-            active: GlobalStates.barOpen && !GlobalStates.screenLocked
+            active: GlobalStates.barOpen && !GlobalStates.screenLocked && !bar.recreating
             required property ShellScreen modelData
             component: PanelWindow { // Bar window
                 id: barRoot
@@ -55,7 +73,8 @@ Scope {
                 exclusionMode: ExclusionMode.Ignore
                 exclusiveZone: (Config?.options.bar.autoHide.enable && (!mustShow || !Config?.options.bar.autoHide.pushWindows)) ? 0 :
                     Appearance.barExclusiveZone
-                WlrLayershell.namespace: "quickshell:bar"
+                readonly property bool glassTiles: bar.glassTiles
+                WlrLayershell.namespace: glassTiles ? "quickshell:barGlass" : "quickshell:bar"
                 implicitHeight: Appearance.sizes.barHeight + Appearance.rounding.screenRounding
                 mask: Region {
                     item: hoverMaskRegion
@@ -65,7 +84,9 @@ Scope {
                 // Scroll: blur behind the bar background (ext-background-effect-v1). Hyprland does
                 // this with a layerrule; Scroll only blurs what the client asks for.
                 // Hug style: the bar plus its two concave corners (square minus a circle).
-                BackgroundEffect.blurRegion: bar.showBarBackground && !barContent.liquid ? barBlurRegion : null
+                BackgroundEffect.blurRegion: barRoot.glassTiles ? barTileRegion
+                    : bar.showBarBackground && !barContent.liquid ? barBlurRegion : null
+                property Region barTileRegion: GlassTileRegion { window: barRoot }
                 Region {
                     id: barBlurRegion
                     item: barBlurItem
