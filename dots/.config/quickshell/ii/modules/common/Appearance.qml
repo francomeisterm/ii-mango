@@ -36,6 +36,21 @@ Singleton {
     property real contentTransparency: Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
     // Liquid glass: one sheet of glass per panel, like macOS Tahoe. The cards inside a panel
     // (layer 1) are only a faint wash, and the items on them (layer 2) are light glass pills.
+    // Liquid glass: the floating panels refract what is behind them in a shader (LiquidGlass.qml)
+    readonly property bool liquidGlass: (Config?.options.appearance.transparency.enable ?? false)
+        && (Config?.options.appearance.transparency.liquidGlass ?? false)
+    readonly property bool liquidGlassDebug: Config?.options.appearance.transparency.liquidGlassDebug ?? false
+    // Panels full of text need a frosted middle over busy windows: at most 40% see-through,
+    // the theme's own surface colour. The bevel at the edge stays clear and refracts.
+    readonly property color liquidGlassPanelTint: ColorUtils.transparentize(colors.colLayer0Base, Math.min(backgroundTransparency, 0.40))
+    // Space the bar keeps clear at the top of the screen, for panels that ignore exclusive
+    // zones so that their position on the output is known
+    readonly property real barTopInset: {
+        const bar = Config?.options.bar;
+        if (!bar || bar.vertical || bar.bottom || bar.autoHide.enable)
+            return 0;
+        return sizes.baseBarHeight + (bar.cornerStyle === 1 ? sizes.hyprlandGapsOut : 0);
+    }
     readonly property bool flatGlass: (Config?.options.appearance.transparency.enable ?? false)
         && (Config?.options.appearance.transparency.flatCards ?? false)
 
