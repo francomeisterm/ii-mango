@@ -95,8 +95,9 @@ Singleton {
         }
         return accent;
     }
-    // Long text on glass (chat messages): at least 7:1, with the same margin as above
-    readonly property real glassLongTextContrast: 7.5
+    // Long text on glass (chat messages): at least 7:1. 8.5 in the model, because live HDR
+    // captures read ~7 levels brighter on dark fills (model 7.75 read as 6.7 over a white window)
+    readonly property real glassLongTextContrast: 8.5
     // A surface on a glass tile that holds long text (message bubbles): the theme's surface,
     // as see-through as it can be while `text` keeps `target` over the tile's worst backdrop
     function glassSolidFill(surface, text, target) {
