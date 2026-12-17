@@ -11,8 +11,14 @@ Rectangle {
     id: root
     radius: Appearance.rounding.normal
     color: Appearance.colors.colLayer1
+    // Sized to the content (glass tiles): no empty-state picture, the list's own height
+    property bool compact: false
+    readonly property real contentHeight: notificationList.wantedHeight + 10
+    readonly property real minimumContentHeight: notificationList.statusRowHeight + 10
 
     NotificationList {
+        id: notificationList
+        compact: root.compact
         anchors.fill: parent
         anchors.margins: 5
     }

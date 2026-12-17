@@ -68,6 +68,13 @@ Singleton {
         const v = Math.min(1, glassBlurBrightness * ((1 - k) * (m3colors.darkmode ? 1 : 0) + k * s));
         return Qt.rgba(v * (1 - t.a) + t.r * t.a, v * (1 - t.a) + t.g * t.a, v * (1 - t.a) + t.b * t.a, 1);
     }
+    // Items inside a glass tile (notifications, buttons; colLayer2 with glass on): a light wash
+    readonly property color glassInnerFill: Qt.rgba(1, 1, 1, m3colors.darkmode ? 0.03 : 0.24)
+    // The same worst backdrop under that wash: text sits on both
+    readonly property color glassInnerWorstBackdrop: {
+        const b = glassTileWorstBackdrop, f = glassInnerFill;
+        return Qt.rgba(b.r * (1 - f.a) + f.r * f.a, b.g * (1 - f.a) + f.g * f.a, b.b * (1 - f.a) + f.b * f.a, 1);
+    }
     // Contrast the dim text keeps over that worst backdrop: 4.5:1 plus a margin for what the model
     // leaves out (the light-theme grey measured ~4/255 darker than this predicts)
     readonly property real glassSubtextContrast: 4.7
@@ -108,7 +115,7 @@ Singleton {
         const worst = m3colors.darkmode ? 1 : 0;
         const g = c => (1 - a) * ((1 - k) * worst + k * c) + a * c;
         const backs = [relativeLuminance(Qt.rgba(g(base.r), g(base.g), g(base.b), 1)),
-            relativeLuminance(glassTileWorstBackdrop)];
+            relativeLuminance(glassTileWorstBackdrop), relativeLuminance(glassInnerWorstBackdrop)];
         const contrast = (l, lb) => (Math.max(l, lb) + 0.05) / (Math.min(l, lb) + 0.05);
         for (let p = 0.4; p < 1; p += 0.02) {
             const c = ColorUtils.mix(text, base, p);
@@ -234,7 +241,8 @@ Singleton {
         property color colLayer1Active: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency);
         // Layer 2
         property color colLayer2Base: m3colors.m3surfaceContainer
-        property color colLayer2: root.flatGlass ? Qt.rgba(1, 1, 1, m3colors.darkmode ? 0.08 : 0.32)
+        // Items inside a glass card (notifications, buttons): a light, flat wash
+        property color colLayer2: root.flatGlass ? root.glassInnerFill
             : ColorUtils.solveOverlayColor(colLayer1Base, colLayer2Base, 1 - root.contentTransparency)
         property color colLayer2Hover: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.90), 1 - root.contentTransparency)
         property color colLayer2Active: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.80), 1 - root.contentTransparency);

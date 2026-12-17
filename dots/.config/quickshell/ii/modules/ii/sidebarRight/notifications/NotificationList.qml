@@ -8,6 +8,9 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    property bool compact: false
+    readonly property real statusRowHeight: statusRow.implicitHeight
+    readonly property real wantedHeight: (Notifications.list.length > 0 ? listview.contentHeight + 5 : 0) + statusRow.implicitHeight
 
     NotificationListView { // Scrollable window
         id: listview
@@ -32,7 +35,7 @@ Item {
 
     // Placeholder when list is empty
     PagePlaceholder {
-        shown: Notifications.list.length === 0
+        shown: Notifications.list.length === 0 && !root.compact
         icon: "notifications_active"
         description: Translation.tr("Nothing")
         shape: MaterialShape.Shape.Ghostish

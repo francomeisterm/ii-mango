@@ -128,6 +128,16 @@ Item {
             CenterWidgetGroup {
                 id: centerGroup
                 Layout.alignment: Qt.AlignHCenter
+                // Glass tiles: the notifications tile is as tall as its content (just the status
+                // row when empty), up to the room there is; the space goes below it
+                compact: root.glassTiles
+                Layout.fillHeight: !root.glassTiles
+                Layout.preferredHeight: root.glassTiles ? contentHeight : -1
+                Layout.minimumHeight: root.glassTiles ? Math.min(contentHeight, minimumContentHeight) : 0
+                Layout.fillWidth: true
+            }
+            Item {
+                visible: root.glassTiles
                 Layout.fillHeight: true
                 Layout.fillWidth: true
             }
@@ -268,7 +278,8 @@ Item {
                 bottom: parent.bottom
                 left: parent.left
             }
-            color: Appearance.colors.colLayer1
+            // Glass tiles: the header tile is the fill
+            color: root.glassTiles ? "transparent" : Appearance.colors.colLayer1
             radius: height / 2
             implicitWidth: uptimeRow.implicitWidth + 24
             implicitHeight: uptimeRow.implicitHeight + 8
@@ -303,7 +314,7 @@ Item {
                 bottom: parent.bottom
                 right: parent.right
             }
-            color: Appearance.colors.colLayer1
+            color: root.glassTiles ? "transparent" : Appearance.colors.colLayer1
             padding: 4
 
             QuickToggleButton {

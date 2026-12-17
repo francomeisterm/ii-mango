@@ -156,6 +156,8 @@ Item { // Notification item area
                     Layout.fillWidth: summaryTextMetrics.width >= root.width * root.summaryElideRatio
                     visible: !root.onlyNotification
                     font.pixelSize: root.fontSize
+                    // Glass: dim text is nearly as bright as this at worst, so weight keeps the order
+                    font.weight: Appearance.liquidGlass ? Font.DemiBold : Font.Normal
                     color: Appearance.colors.colOnLayer3
                     elide: Text.ElideRight
                     text: root.notificationObject.summary || ""
