@@ -30,6 +30,8 @@ Item {
         shot.captureSource = root.screen; // a new one: one full frame
         timeout.restart();
     }
+    // The output went away (monitor off or unplugged): drop the capture with it
+    onScreenChanged: if (!screen) stop()
     function stop() {
         timeout.stop();
         shot.captureSource = null;
@@ -44,8 +46,8 @@ Item {
 
     Item {
         id: picture
-        width: root.screen.width
-        height: root.screen.height
+        width: root.screen?.width ?? 0
+        height: root.screen?.height ?? 0
         visible: false
         ScreencopyView {
             id: shot
