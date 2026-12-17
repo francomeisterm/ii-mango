@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import Quickshell.Io
 import Quickshell
@@ -90,7 +91,34 @@ Scope { // Scope
             // Scroll port: Hyprland slides layer surfaces in/out (layer_rule "slide left");
             // Scroll only animates layer resizes, so slide the content here and keep the
             // surface mapped until the exit slide finishes.
-            property real reveal: GlobalStates.sidebarLeftOpen ? 1 : 0
+            // Liquid glass, as in SidebarRight.qml: one screenshot per open, slide once it is done,
+            // position known through ExclusionMode.Ignore + own top margin. Not when pinned: a
+            // pinned sidebar reserves space, so it keeps the normal exclusion and plain fill.
+            readonly property bool liquid: Appearance.liquidGlass && !hug && !root.pin
+            readonly property bool opening: GlobalStates.sidebarLeftOpen && (glassShot.done || !liquid)
+            readonly property real outX: 0
+            readonly property real outY: liquid ? Appearance.barTopInset : 0
+            Connections {
+                target: GlobalStates
+                function onSidebarLeftOpenChanged() {
+                    if (!panelWindow.liquid)
+                        return;
+                    if (GlobalStates.sidebarLeftOpen) {
+                        if (!panelWindow.visible) // reopened mid-slide: keep the old shot
+                            glassShot.start();
+                    } else if (!panelWindow.visible) {
+                        glassShot.stop(); // closed before the shot arrived
+                    }
+                }
+            }
+            onLiquidChanged: if (!liquid) glassShot.stop()
+            GlassScreenshot {
+                id: glassShot
+                screen: panelWindow.screen
+                texScale: panelWindow.devicePixelRatio
+            }
+
+            property real reveal: opening ? 1 : 0
             Behavior on reveal {
                 NumberAnimation {
                     duration: GlobalStates.sidebarLeftOpen ? Appearance.animation.elementMoveEnter.duration : Appearance.animation.elementMoveExit.duration
@@ -98,7 +126,7 @@ Scope { // Scope
                     easing.bezierCurve: GlobalStates.sidebarLeftOpen ? Appearance.animation.elementMoveEnter.bezierCurve : Appearance.animation.elementMoveExit.bezierCurve
                 }
             }
-            visible: GlobalStates.sidebarLeftOpen || reveal > 0
+            visible: opening || reveal > 0
             
             property bool extend: false
             property real sidebarWidth: panelWindow.extend ? Appearance.sizes.sidebarWidthExtended : Appearance.sizes.sidebarWidth
@@ -108,12 +136,13 @@ Scope { // Scope
                 GlobalStates.sidebarLeftOpen = false
             }
 
-            exclusionMode: ExclusionMode.Normal
+            exclusionMode: liquid ? ExclusionMode.Ignore : ExclusionMode.Normal
+            margins.top: outY
             exclusiveZone: root.pin ? sidebarWidth : 0
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Scroll: blur behind the background (see BlurRegion)
-            BackgroundEffect.blurRegion: BlurRegion { target: sidebarLeftBackground }
+            BackgroundEffect.blurRegion: BlurRegion { target: panelWindow.liquid ? null : sidebarLeftBackground }
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
             WlrLayershell.keyboardFocus: GlobalStates.sidebarLeftOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             color: "transparent"
@@ -136,7 +165,11 @@ Scope { // Scope
                     GlobalFocusGrab.removeDismissable(panelWindow);
                 }
             }
-            onVisibleChanged: syncFocusGrab()
+            onVisibleChanged: {
+                syncFocusGrab();
+                if (!visible && liquid)
+                    glassShot.stop();
+            }
             Connections {
                 target: GlobalStates
                 function onSidebarLeftOpenChanged() {
@@ -158,7 +191,26 @@ Scope { // Scope
             StyledRectangularShadow {
                 target: sidebarLeftBackground
                 radius: sidebarLeftBackground.radius
-                visible: !panelWindow.hug
+                visible: !panelWindow.hug && !sidebarGlass.visible
+            }
+            LiquidGlass {
+                id: sidebarGlass
+                visible: panelWindow.liquid && glassShot.hasContent
+                x: sidebarLeftBackground.x
+                y: sidebarLeftBackground.y
+                width: sidebarLeftBackground.width
+                height: sidebarLeftBackground.height
+                radius: sidebarLeftBackground.radius
+                shadow: 0.8
+                screenX: panelWindow.outX + x
+                screenY: panelWindow.outY + y
+                backdrop: glassShot.backdrop
+                readonly property bool debug: Appearance.liquidGlassDebug
+                refraction: debug ? 0 : 42
+                dispersion: debug ? 0 : 0.08
+                blur: debug ? 0 : 12 // frosted, like the KDE Tahoe "Frosted" preset
+                rim: debug ? 0 : 0.75
+                tint: debug ? "transparent" : Appearance.liquidGlassPanelTint
             }
             Rectangle {
                 id: sidebarLeftBackground
@@ -169,15 +221,15 @@ Scope { // Scope
                 width: panelWindow.hug ? panelWindow.sidebarWidth - panelWindow.hugRadius
                     : panelWindow.sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin
                 height: panelWindow.hug ? parent.height : parent.height - Appearance.sizes.hyprlandGapsOut * 2
-                color: Appearance.colors.colLayer0
-                border.width: panelWindow.hug ? 0 : 1
+                color: sidebarGlass.visible ? "transparent" : Appearance.colors.colLayer0
+                border.width: panelWindow.hug || sidebarGlass.visible ? 0 : 1
                 border.color: Appearance.colors.colLayer0Border
                 // Hug: square, the concave corners below join it to the bar and the screen edge
                 radius: panelWindow.hug ? 0 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
                 GlassRim { // Not when hugging: a full-height straight rim just reads as a stripe
                     anchors.fill: parent
-                    active: !panelWindow.hug
+                    active: !panelWindow.hug && !sidebarGlass.visible
                     radius: sidebarLeftBackground.radius
                     rimTop: !panelWindow.hug
                     rimBottom: !panelWindow.hug

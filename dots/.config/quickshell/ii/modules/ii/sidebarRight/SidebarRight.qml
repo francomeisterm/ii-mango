@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import Quickshell.Io
 import Quickshell
@@ -20,7 +21,35 @@ Scope {
         // Scroll port: Hyprland slides layer surfaces in/out (layer_rule "slide right");
         // Scroll only animates layer resizes, so slide the content here and keep the
         // surface mapped until the exit slide finishes.
-        property real reveal: GlobalStates.sidebarRightOpen ? 1 : 0
+        // Liquid glass: the panel refracts one screenshot of the output, taken on every open
+        // while this window is still unmapped (GlassScreenshot); the slide starts once it is
+        // done. The window ignores other exclusive zones and keeps clear of the bar with its
+        // own top margin, so its position on the output is known: screenshot and glass line up.
+        readonly property bool liquid: Appearance.liquidGlass && !root.hug
+        readonly property bool opening: GlobalStates.sidebarRightOpen && (glassShot.done || !liquid)
+        readonly property real outX: screen.width - width
+        readonly property real outY: liquid ? Appearance.barTopInset : 0
+        Connections {
+            target: GlobalStates
+            function onSidebarRightOpenChanged() {
+                if (!panelWindow.liquid)
+                    return;
+                if (GlobalStates.sidebarRightOpen) {
+                    if (!panelWindow.visible) // reopened mid-slide: our pixels are on screen, keep the old shot
+                        glassShot.start();
+                } else if (!panelWindow.visible) {
+                    glassShot.stop(); // closed before the shot arrived
+                }
+            }
+        }
+        onLiquidChanged: if (!liquid) glassShot.stop()
+        GlassScreenshot {
+            id: glassShot
+            screen: panelWindow.screen
+            texScale: panelWindow.devicePixelRatio
+        }
+
+        property real reveal: opening ? 1 : 0
         readonly property real slideOffset: (1 - reveal) * sidebarWidth
         Behavior on reveal {
             NumberAnimation {
@@ -29,7 +58,10 @@ Scope {
                 easing.bezierCurve: GlobalStates.sidebarRightOpen ? Appearance.animation.elementMoveEnter.bezierCurve : Appearance.animation.elementMoveExit.bezierCurve
             }
         }
-        visible: GlobalStates.sidebarRightOpen || reveal > 0
+        visible: opening || reveal > 0
+        // Mapped before the shot arrived would put the panel in its own picture
+        exclusionMode: liquid ? ExclusionMode.Ignore : ExclusionMode.Normal
+        margins.top: outY
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
@@ -40,7 +72,7 @@ Scope {
         WlrLayershell.namespace: "quickshell:sidebarRight"
         // Scroll: blur behind the background (see BlurRegion)
         BackgroundEffect.blurRegion: BlurRegion {
-            target: sidebarContentLoader
+            target: panelWindow.liquid ? null : sidebarContentLoader
             radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
         }
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -60,7 +92,11 @@ Scope {
                 GlobalFocusGrab.removeDismissable(panelWindow);
             }
         }
-        onVisibleChanged: syncFocusGrab()
+        onVisibleChanged: {
+            syncFocusGrab();
+            if (!visible && liquid)
+                glassShot.stop();
+        }
         Connections {
             target: GlobalStates
             function onSidebarRightOpenChanged() {
@@ -72,6 +108,28 @@ Scope {
             function onDismissed() {
                 panelWindow.hide();
             }
+        }
+
+        LiquidGlass {
+            id: sidebarGlass
+            visible: panelWindow.liquid && glassShot.hasContent
+            x: sidebarContentLoader.x
+            y: sidebarContentLoader.y
+            width: sidebarContentLoader.width
+            height: sidebarContentLoader.height
+            radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+            shadow: 0.8
+            screenX: panelWindow.outX + x
+            screenY: panelWindow.outY + y
+            backdrop: glassShot.backdrop
+            readonly property bool debug: Appearance.liquidGlassDebug
+            refraction: debug ? 0 : 42
+            dispersion: debug ? 0 : 0.08
+            blur: debug ? 0 : 12 // frosted, like the KDE Tahoe "Frosted" preset
+            rim: debug ? 0 : 0.75
+            // Text stays as readable as on the plain panel: the theme's own surface colour,
+            // as see-through as the panels are
+            tint: debug ? "transparent" : Appearance.liquidGlassPanelTint
         }
 
         Loader {
@@ -93,7 +151,9 @@ Scope {
                 }
             }
 
-            sourceComponent: SidebarRightContent {}
+            sourceComponent: SidebarRightContent {
+                liquidGlass: sidebarGlass.visible
+            }
         }
 
         // Hug: concave corners joining the panel to the bar above and the screen edge below
