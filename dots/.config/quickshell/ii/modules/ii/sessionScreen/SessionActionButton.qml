@@ -2,6 +2,8 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import qs.modules.common.functions
 
 RippleButton {
     id: button
@@ -11,14 +13,35 @@ RippleButton {
     property bool keyboardDown: false
     property real size: 120
 
-    buttonRadius: (button.focus || button.down) ? size / 2 : Appearance.rounding.verylarge
-    colBackground: button.keyboardDown ? Appearance.colors.colSecondaryContainerActive : 
-        button.focus ? Appearance.colors.colPrimary : 
+    // Liquid glass (set by the session window): a live GlassTile behind a clear background, one
+    // fixed radius, the accent only on the selected button; hover shows the tile's glint
+    readonly property bool glassTile: button.QsWindow.window?.glassTiles ?? false
+    readonly property bool selected: button.focus || button.keyboardDown
+
+    buttonRadius: glassTile ? Appearance.rounding.verylarge
+        : (button.focus || button.down) ? size / 2 : Appearance.rounding.verylarge
+    colBackground: glassTile ? "transparent"
+        : button.keyboardDown ? Appearance.colors.colSecondaryContainerActive :
+        button.focus ? Appearance.colors.colPrimary :
         Appearance.colors.colSecondaryContainer
-    colBackgroundHover: Appearance.colors.colPrimary
-    colRipple: Appearance.colors.colPrimaryActive
-    property color colText: (button.down || button.keyboardDown || button.focus || button.hovered) ?
+    colBackgroundHover: glassTile ? "transparent" : Appearance.colors.colPrimary
+    colRipple: glassTile ? ColorUtils.transparentize(colText, 0.85) : Appearance.colors.colPrimaryActive
+    property color colText: (glassTile ? button.selected : (button.down || button.keyboardDown || button.focus || button.hovered)) ?
         Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
+
+    GlassTile {
+        z: -2
+        visible: button.glassTile
+        anchors.fill: parent
+        radius: button.buttonRadius
+        tappable: false
+        pressed: button.down || button.keyboardDown
+        tint: button.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
+            : (Appearance.m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16))
+        Behavior on tint {
+            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+        }
+    }
 
     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
     background.implicitHeight: size

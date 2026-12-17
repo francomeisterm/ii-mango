@@ -42,12 +42,19 @@ Scope {
             }
 
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "quickshell:session"
+            // Liquid glass: no full-screen blur and only a light dim; the buttons and the title
+            // are live glass tiles (GlassTile, mango blur_lens on quickshell:sessionGlass). The
+            // window is created on every open, so the namespace can follow the setting.
+            readonly property bool glassTiles: Appearance.liquidGlass
+            WlrLayershell.namespace: glassTiles ? "quickshell:sessionGlass" : "quickshell:session"
             // Scroll: blur the whole screen behind the session menu
-            BackgroundEffect.blurRegion: Region { width: sessionRoot.width; height: sessionRoot.height }
+            BackgroundEffect.blurRegion: glassTiles ? tileRegion : screenRegion
+            property Region screenRegion: Region { width: sessionRoot.width; height: sessionRoot.height }
+            property Region tileRegion: GlassTileRegion { window: sessionRoot }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            color: ColorUtils.transparentize(Appearance.m3colors.m3background, Appearance.m3colors.darkmode ? 0.05 : 0.12)
+            color: ColorUtils.transparentize(Appearance.m3colors.m3background,
+                glassTiles ? 0.82 : Appearance.m3colors.darkmode ? 0.05 : 0.12)
 
             anchors {
                 top: true
@@ -66,6 +73,16 @@ Scope {
                 }
             }
 
+            GlassTile { // Liquid glass: the title reads over any window
+                visible: sessionRoot.glassTiles
+                interactive: false
+                x: contentColumn.x + titleColumn.x - 28
+                y: contentColumn.y + titleColumn.y - 14
+                width: titleColumn.width + 56
+                height: titleColumn.height + 28
+                radius: 28
+            }
+
             ColumnLayout { // Content column
                 id: contentColumn
                 anchors.centerIn: parent
@@ -78,6 +95,7 @@ Scope {
                 }
 
                 ColumnLayout {
+                    id: titleColumn
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 0
                     StyledText {
