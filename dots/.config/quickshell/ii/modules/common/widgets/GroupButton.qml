@@ -26,7 +26,7 @@ Button {
     // Toggled buttons show the accent through the glass
     property bool glassAccent: root.toggled
     property color glassTint: root.glassAccent
-        ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
+        ? Appearance.glassAccentTint(Appearance.colors.colPrimary, Appearance.colors.colOnPrimary)
         : Appearance.glassTileTint
     property real baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     property real baseHeight: contentItem.implicitHeight + verticalPadding * 2

@@ -36,7 +36,7 @@ RippleButton {
         radius: button.buttonRadius
         tappable: false
         pressed: button.down || button.keyboardDown
-        tint: button.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
+        tint: button.selected ? Appearance.glassAccentTint(Appearance.colors.colPrimary, Appearance.m3colors.m3onPrimary)
             : Appearance.glassTileTint
         Behavior on tint {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)

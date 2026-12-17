@@ -71,6 +71,20 @@ Singleton {
     // Contrast the dim text keeps over that worst backdrop: 4.5:1 plus a margin for what the model
     // leaves out (the light-theme grey measured ~4/255 darker than this predicts)
     readonly property real glassSubtextContrast: 4.7
+    // An accent (toggled, selected) glass tile: the accent as see-through as it can be while the
+    // text on it (onAccent) keeps glassSubtextContrast over the worst backdrop showing through:
+    // the brightest the lens gives behind light text, the darkest behind dark text
+    function glassAccentTint(accent, onAccent) {
+        const k = glassLensLegibility, s = glassLensLuma;
+        const onL = relativeLuminance(onAccent);
+        const v = Math.min(1, glassBlurBrightness * ((1 - k) * (onL > 0.18 ? 1 : 0) + k * s));
+        for (let a = 0.8; a < 1; a += 0.02) {
+            const l = relativeLuminance(Qt.rgba(accent.r * a + v * (1 - a), accent.g * a + v * (1 - a), accent.b * a + v * (1 - a), 1));
+            if ((Math.max(l, onL) + 0.05) / (Math.min(l, onL) + 0.05) >= glassSubtextContrast)
+                return ColorUtils.transparentize(accent, 1 - a);
+        }
+        return accent;
+    }
     // Text keeps this far from a glass tile's edge: mango's lens bevel (blur_lens_width 22) clears
     // part of the legibility near the edge; measured 21 px in it's back to the flat value
     readonly property int glassTileTextInset: 20
