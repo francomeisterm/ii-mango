@@ -72,15 +72,18 @@ Singleton {
     // leaves out (the light-theme grey measured ~4/255 darker than this predicts)
     readonly property real glassSubtextContrast: 4.7
     // An accent (toggled, selected) glass tile: the accent as see-through as it can be while the
-    // text on it (onAccent) keeps glassSubtextContrast over the worst backdrop showing through:
+    // text on it (onAccent) keeps glassAccentContrast over the worst backdrop showing through:
     // the brightest the lens gives behind light text, the darkest behind dark text
+    // 5.2: at 4.7 a live (HDR-captured) screenshot read 4.2 for the white icon on the light
+    // theme's accent, so this keeps that reading above 4.5 too
+    readonly property real glassAccentContrast: 5.2
     function glassAccentTint(accent, onAccent) {
         const k = glassLensLegibility, s = glassLensLuma;
         const onL = relativeLuminance(onAccent);
         const v = Math.min(1, glassBlurBrightness * ((1 - k) * (onL > 0.18 ? 1 : 0) + k * s));
         for (let a = 0.8; a < 1; a += 0.02) {
             const l = relativeLuminance(Qt.rgba(accent.r * a + v * (1 - a), accent.g * a + v * (1 - a), accent.b * a + v * (1 - a), 1));
-            if ((Math.max(l, onL) + 0.05) / (Math.min(l, onL) + 0.05) >= glassSubtextContrast)
+            if ((Math.max(l, onL) + 0.05) / (Math.min(l, onL) + 0.05) >= glassAccentContrast)
                 return ColorUtils.transparentize(accent, 1 - a);
         }
         return accent;
