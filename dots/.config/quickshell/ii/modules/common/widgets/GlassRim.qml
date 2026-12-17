@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.modules.common
 
 /**
@@ -13,6 +14,10 @@ import qs.modules.common
  * Edges that touch the screen or another panel (the hug bar and sidebars) should not get a
  * rim: turn them off with rimTop/rimBottom/rimLeft/rimRight. A hidden edge is pushed outside
  * the clipped item, so its corners go with it and the remaining edges stay rounded.
+ *
+ * A glint of light sits on the rim near the top left and follows the pointer while it is
+ * over the panel, like a highlight moving over curved glass. The blur and the bending of
+ * what's behind the glass near its edges come from the compositor (mango blur_lens).
  */
 Item {
     id: root
@@ -30,9 +35,57 @@ Item {
     // A faint dark hairline outside the light rim, so the edge still reads over a bright background
     property real outlineOpacity: Appearance.m3colors.darkmode ? 0.30 : 0.12
     readonly property real hideOffset: radius + rimWidth * 2
+    property bool glint: true
+    readonly property real glintSize: Math.max(120, Math.min(width, height) * 0.9)
+    // Where the light sits while the pointer is elsewhere
+    readonly property point glintRest: Qt.point(Math.min(width * 0.22, 160), 0)
+    property real glintX: hover.hovered ? hover.point.position.x : glintRest.x
+    property real glintY: hover.hovered ? hover.point.position.y : glintRest.y
+    Behavior on glintX { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on glintY { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
     visible: active && Config.options.appearance.transparency.enable
         && (Config.options.appearance.transparency.glassRim ?? true)
+
+    HoverHandler {
+        id: hover
+        enabled: root.glint
+    }
+
+    component Glint: Shape {
+        id: glintShape
+        property real peak: 1
+        x: root.glintX - width / 2
+        y: root.glintY - height / 2
+        width: root.glintSize
+        height: root.glintSize
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillGradient: RadialGradient {
+                centerX: glintShape.width / 2
+                centerY: glintShape.height / 2
+                centerRadius: glintShape.width / 2
+                focalX: centerX
+                focalY: centerY
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, glintShape.peak) }
+                GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, glintShape.peak * 0.35) }
+                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+            }
+            PathRectangle { x: 0; y: 0; width: glintShape.width; height: glintShape.height }
+        }
+    }
+
+    // A faint glow on the glass around the glint
+    Item {
+        anchors.fill: parent
+        visible: root.glint
+        clip: true
+        opacity: hover.hovered ? 1 : 0.6
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Glint { peak: 0.07 * root.strength }
+    }
 
     // Soft top sheen, like light falling on the upper part of the glass
     Rectangle {
@@ -66,16 +119,23 @@ Item {
             antialiasing: true
         }
 
-        Rectangle {
+        Item {
             id: rimLight
             anchors.fill: parent
             visible: false
             layer.enabled: true
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.60 * root.strength) }
-                GradientStop { position: 0.18; color: Qt.rgba(1, 1, 1, 0.30 * root.strength) }
-                GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.10 * root.strength) }
-                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.32 * root.strength) }
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.60 * root.strength) }
+                    GradientStop { position: 0.18; color: Qt.rgba(1, 1, 1, 0.30 * root.strength) }
+                    GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.10 * root.strength) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.32 * root.strength) }
+                }
+            }
+            Glint {
+                visible: root.glint
+                peak: 0.9 * root.strength
             }
         }
 
