@@ -35,9 +35,10 @@ Item { // Bar content region
         }
     }
     // Liquid glass on the floating bar: it refracts the wallpaper as ii's Background draws it
-    // (nothing else is ever behind the bar), so no capture is needed
+    // (nothing else is ever behind the bar), so no capture is needed. Top bar only: that
+    // window starts at the output's corner, which is what screenX/screenY below assume.
     readonly property bool liquid: Appearance.liquidGlass && Config.options.bar.showBackground
-        && Config.options.bar.cornerStyle === 1 && glassWallpaper.exact
+        && Config.options.bar.cornerStyle === 1 && !Config.options.bar.bottom && glassWallpaper.exact
     GlassWallpaper {
         id: glassWallpaper
         screen: root.screen ?? { width: 1, height: 1 }

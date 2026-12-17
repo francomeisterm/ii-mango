@@ -97,10 +97,12 @@ Scope { // Scope
             // Liquid glass, as in SidebarRight.qml: one screenshot per open, slide once it is done,
             // position known through ExclusionMode.Ignore + own top margin. Not when pinned: a
             // pinned sidebar reserves space, so it keeps the normal exclusion and plain fill.
-            readonly property bool liquid: Appearance.liquidGlass && !hug && !root.pin
+            readonly property bool liquid: Appearance.liquidGlass && !hug && !root.pin && Appearance.barReserved !== null
             readonly property bool opening: GlobalStates.sidebarLeftOpen && (glassShot.done || !liquid)
-            readonly property real outX: 0
-            readonly property real outY: liquid ? Appearance.barTopInset : 0
+            // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
+            readonly property var keepClear: liquid ? Appearance.barReserved : ({ top: 0, bottom: 0, left: 0, right: 0 })
+            readonly property real outX: keepClear.left
+            readonly property real outY: keepClear.top
             Connections {
                 target: GlobalStates
                 function onSidebarLeftOpenChanged() {
@@ -114,7 +116,6 @@ Scope { // Scope
                     }
                 }
             }
-            onLiquidChanged: if (!liquid) glassShot.stop()
             GlassScreenshot {
                 id: glassShot
                 screen: panelWindow.screen
@@ -139,9 +140,29 @@ Scope { // Scope
                 GlobalStates.sidebarLeftOpen = false
             }
 
-            exclusionMode: liquid ? ExclusionMode.Ignore : ExclusionMode.Normal
-            margins.top: outY
-            exclusiveZone: root.pin ? sidebarWidth : 0
+            margins.top: keepClear.top
+            margins.bottom: keepClear.bottom
+            margins.left: keepClear.left
+            // Setting exclusiveZone puts Quickshell back in ExclusionMode.Normal, so a binding
+            // on it would silently undo Ignore (the window was then pushed below the bar and
+            // its glass sampled 45 px off). Set both here, in this order.
+            function syncExclusion() {
+                exclusiveZone = root.pin ? sidebarWidth : 0;
+                exclusionMode = liquid ? ExclusionMode.Ignore : ExclusionMode.Normal;
+            }
+            Component.onCompleted: syncExclusion()
+            onLiquidChanged: {
+                syncExclusion();
+                if (!liquid)
+                    glassShot.stop();
+            }
+            onSidebarWidthChanged: syncExclusion()
+            Connections {
+                target: root
+                function onPinChanged() {
+                    panelWindow.syncExclusion();
+                }
+            }
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Scroll: blur behind the background (see BlurRegion)

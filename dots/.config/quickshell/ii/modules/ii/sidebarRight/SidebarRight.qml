@@ -25,10 +25,12 @@ Scope {
         // while this window is still unmapped (GlassScreenshot); the slide starts once it is
         // done. The window ignores other exclusive zones and keeps clear of the bar with its
         // own top margin, so its position on the output is known: screenshot and glass line up.
-        readonly property bool liquid: Appearance.liquidGlass && !root.hug
+        readonly property bool liquid: Appearance.liquidGlass && !root.hug && Appearance.barReserved !== null
         readonly property bool opening: GlobalStates.sidebarRightOpen && (glassShot.done || !liquid)
-        readonly property real outX: screen.width - width
-        readonly property real outY: liquid ? Appearance.barTopInset : 0
+        // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
+        readonly property var keepClear: liquid ? Appearance.barReserved : ({ top: 0, bottom: 0, left: 0, right: 0 })
+        readonly property real outX: screen.width - keepClear.right - width
+        readonly property real outY: keepClear.top
         Connections {
             target: GlobalStates
             function onSidebarRightOpenChanged() {
@@ -42,7 +44,11 @@ Scope {
                 }
             }
         }
-        onLiquidChanged: if (!liquid) glassShot.stop()
+        onLiquidChanged: {
+            syncExclusion();
+            if (!liquid)
+                glassShot.stop();
+        }
         GlassScreenshot {
             id: glassShot
             screen: panelWindow.screen
@@ -59,15 +65,21 @@ Scope {
             }
         }
         visible: opening || reveal > 0
-        // Mapped before the shot arrived would put the panel in its own picture
-        exclusionMode: liquid ? ExclusionMode.Ignore : ExclusionMode.Normal
-        margins.top: outY
+        margins.top: keepClear.top
+        margins.bottom: keepClear.bottom
+        margins.right: keepClear.right
+        // Setting exclusiveZone puts Quickshell back in ExclusionMode.Normal: set both here,
+        // in this order, so Ignore can't be undone by evaluation order
+        function syncExclusion() {
+            exclusiveZone = 0;
+            exclusionMode = liquid ? ExclusionMode.Ignore : ExclusionMode.Normal;
+        }
+        Component.onCompleted: syncExclusion()
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
         }
 
-        exclusiveZone: 0
         implicitWidth: sidebarWidth
         WlrLayershell.namespace: "quickshell:sidebarRight"
         // Scroll: blur behind the background (see BlurRegion)

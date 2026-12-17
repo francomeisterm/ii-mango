@@ -74,13 +74,24 @@ Singleton {
         }
         return text;
     }
-    // Space the bar keeps clear at the top of the screen, for panels that ignore exclusive
-    // zones so that their position on the output is known
-    readonly property real barTopInset: {
+    // The exclusive zone the bar asks for while shown: Bar.qml and VerticalBar.qml pass this
+    // very value, so panels that ignore exclusive zones (to know their own position on the
+    // output, for liquid glass) keep clear of the bar with the same numbers
+    readonly property real barExclusiveZone: (Config?.options.bar.vertical ? sizes.baseVerticalBarWidth : sizes.baseBarHeight)
+        + (Config?.options.bar.cornerStyle === 1 ? sizes.hyprlandGapsOut : 0)
+    // Space the bar reserves on each edge, or null when it changes on its own (auto-hide):
+    // such panels can't follow it, so liquid glass is off for them then
+    readonly property var barReserved: {
         const bar = Config?.options.bar;
-        if (!bar || bar.vertical || bar.bottom || bar.autoHide.enable)
-            return 0;
-        return sizes.baseBarHeight + (bar.cornerStyle === 1 ? sizes.hyprlandGapsOut : 0);
+        if (!bar || bar.autoHide.enable)
+            return null;
+        const z = barExclusiveZone;
+        return {
+            top: !bar.vertical && !bar.bottom ? z : 0,
+            bottom: !bar.vertical && bar.bottom ? z : 0,
+            left: bar.vertical && !bar.bottom ? z : 0,
+            right: bar.vertical && bar.bottom ? z : 0
+        };
     }
     readonly property bool flatGlass: (Config?.options.appearance.transparency.enable ?? false)
         && (Config?.options.appearance.transparency.flatCards ?? false)
