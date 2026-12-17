@@ -23,7 +23,7 @@ Item {
     id: root
 
     property real radius: 0
-    property real rimWidth: 1.5
+    property real rimWidth: 1.8
     property bool rimTop: true
     property bool rimBottom: true
     property bool rimLeft: true
@@ -31,7 +31,7 @@ Item {
     property bool sheen: true
     property bool active: true // e.g. false while the panel has no background
     // White highlights read stronger on a light panel, so tone them down there
-    property real strength: Appearance.m3colors.darkmode ? 1.0 : 0.75
+    property real strength: Appearance.m3colors.darkmode ? 1.0 : 0.9
     // A faint dark hairline outside the light rim, so the edge still reads over a bright background
     property real outlineOpacity: Appearance.m3colors.darkmode ? 0.30 : 0.12
     readonly property real hideOffset: radius + rimWidth * 2
@@ -99,6 +99,47 @@ Item {
         }
     }
 
+    // Light caught inside the thick edge of the glass: a soft glow just inside the rim
+    Item {
+        anchors.fill: parent
+        clip: true
+        Rectangle {
+            id: innerGlow
+            anchors {
+                fill: parent
+                topMargin: root.rimTop ? 0 : -root.hideOffset
+                bottomMargin: root.rimBottom ? 0 : -root.hideOffset
+                leftMargin: root.rimLeft ? 0 : -root.hideOffset
+                rightMargin: root.rimRight ? 0 : -root.hideOffset
+            }
+            visible: false
+            layer.enabled: true
+            radius: root.radius
+            color: "transparent"
+            border.width: 7
+            border.color: Qt.rgba(1, 1, 1, 0.12 * root.strength)
+        }
+        Rectangle { // The glow spreads both ways: keep only the part inside the glass
+            id: glowMask
+            anchors.fill: innerGlow
+            visible: false
+            layer.enabled: true
+            radius: root.radius
+            antialiasing: true
+        }
+        MultiEffect {
+            anchors.fill: innerGlow
+            source: innerGlow
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 12
+            maskEnabled: true
+            maskSource: glowMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0.5
+        }
+    }
+
     // The rim: a vertical light gradient, masked down to a thin rounded ring
     Item {
         anchors.fill: parent
@@ -127,10 +168,10 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.60 * root.strength) }
-                    GradientStop { position: 0.18; color: Qt.rgba(1, 1, 1, 0.30 * root.strength) }
-                    GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.10 * root.strength) }
-                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.32 * root.strength) }
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.85 * root.strength) }
+                    GradientStop { position: 0.2; color: Qt.rgba(1, 1, 1, 0.50 * root.strength) }
+                    GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.35 * root.strength) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.70 * root.strength) }
                 }
             }
             Glint {
@@ -165,9 +206,11 @@ Item {
             source: rimLight
             maskEnabled: true
             maskSource: ringMask
-            // Keep only where the ring is drawn; the small spread keeps its antialiased edge soft
-            maskThresholdMin: 0.1
-            maskSpreadAtMin: 0.2
+            // Keep only where the ring is drawn, with its antialiased edge soft. MultiEffect fades
+            // in from threshold * (1 + spread) - spread: below 0 that lets the unmasked
+            // gradient show through everywhere, as a faint square around the rounded glass
+            maskThresholdMin: 0.3
+            maskSpreadAtMin: 0.3
         }
     }
 }

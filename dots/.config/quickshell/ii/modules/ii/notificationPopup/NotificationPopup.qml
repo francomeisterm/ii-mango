@@ -56,7 +56,9 @@ Scope {
 
         // Caelestia-style: the popups sit in a panel flush with the bar and the screen edge,
         // joined to them by concave corners
-        readonly property bool hug: Config.options.notifications.hug
+        // With transparency the cards float as glass of their own: a translucent hug panel
+        // behind them would only add a second, unblurred layer
+        readonly property bool hug: Config.options.notifications.hug && !Config.options.appearance.transparency.enable
         readonly property int hugRadius: Appearance.rounding.screenRounding
         readonly property int hugPadding: 8
         Rectangle {

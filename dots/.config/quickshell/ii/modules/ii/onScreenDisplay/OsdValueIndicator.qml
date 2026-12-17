@@ -21,7 +21,7 @@ Item {
     implicitWidth: Appearance.sizes.osdWidth + 2 * Appearance.sizes.elevationMargin
     implicitHeight: valueIndicator.implicitHeight + 2 * Appearance.sizes.elevationMargin
 
-    StyledRectangularShadow {
+    GlassShadow {
         target: valueIndicator
     }
     property alias blurTarget: valueIndicator // Scroll: for the OSD's blur region

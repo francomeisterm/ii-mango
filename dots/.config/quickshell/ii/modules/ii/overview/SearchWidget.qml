@@ -97,7 +97,7 @@ Item { // Wrapper
         }
     }
 
-    StyledRectangularShadow {
+    GlassShadow {
         target: searchWidgetContent
     }
     property alias blurTarget: searchWidgetContent // Scroll: for the overview's blur region
@@ -113,6 +113,12 @@ Item { // Wrapper
         implicitHeight: columnLayout.implicitHeight
         radius: searchBar.height / 2 + searchBar.verticalPadding
         color: Appearance.colors.colBackgroundSurfaceContainer
+
+        GlassRim {
+            anchors.fill: parent
+            radius: searchWidgetContent.radius
+            sheen: false
+        }
 
         Behavior on implicitHeight {
             id: searchHeightBehavior

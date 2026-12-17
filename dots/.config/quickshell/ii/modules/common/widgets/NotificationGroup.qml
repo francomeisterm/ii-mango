@@ -113,7 +113,7 @@ MouseArea { // Notification group area
         }
     }
 
-    StyledRectangularShadow {
+    GlassShadow {
         target: background
         visible: popup
     }

@@ -46,10 +46,11 @@ Item { // Bar content region
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
 
-        GlassRim { // Hug/rect bar: rim only on the edge facing the screen content
+        GlassRim { // Rect bar: rim only on the edge facing the screen content. Not on the hug bar,
+            // where a line along its bottom would stop short at the concave corners
             anchors.fill: parent
             radius: barBackground.radius
-            active: Config.options.bar.showBackground
+            active: Config.options.bar.showBackground && Config.options.bar.cornerStyle !== 0
             readonly property bool floating: Config.options.bar.cornerStyle === 1
             rimTop: floating || Config.options.bar.bottom
             rimBottom: floating || !Config.options.bar.bottom
