@@ -51,10 +51,32 @@ Singleton {
     readonly property real liquidGlassEdgeRange: 0.6
     readonly property int liquidGlassBezel: 18
     readonly property int liquidGlassTextInset: 16
+    // Glass tiles (GlassTile.qml over mango's blur_lens, kept in step by services/GlassLens.qml).
+    // The one place for the values the compositor gets and the tiles draw with, and for the
+    // colours solved from them. mango pulls the backdrop's brightness towards glassLensLuma by
+    // glassLensLegibility (blur.comp legible()); what comes out is scaled by about
+    // blur_params_brightness (glassBlurBrightness, read from mango's config by GlassLens; at 1.1
+    // measured live 1.065 light / 1.084 dark), then the tile tint goes on top.
+    readonly property real glassLensLegibility: m3colors.darkmode ? 0.70 : 0.62
+    readonly property real glassLensLuma: m3colors.darkmode ? 0.10 : 0.97
+    readonly property color glassTileTint: m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
+    property real glassBlurBrightness: 0.9 // mango's default until GlassLens has read the config
+    // What a glass tile shows at worst for its text: white behind (dark theme, light text) or
+    // black behind (light theme, dark text), through legibility, brightness and tint
+    readonly property color glassTileWorstBackdrop: {
+        const k = glassLensLegibility, s = glassLensLuma, t = glassTileTint;
+        const v = Math.min(1, glassBlurBrightness * ((1 - k) * (m3colors.darkmode ? 1 : 0) + k * s));
+        return Qt.rgba(v * (1 - t.a) + t.r * t.a, v * (1 - t.a) + t.g * t.a, v * (1 - t.a) + t.b * t.a, 1);
+    }
+    // Contrast the dim text keeps over that worst backdrop: 4.5:1 plus a margin for what the model
+    // leaves out (the light-theme grey measured ~4/255 darker than this predicts)
+    readonly property real glassSubtextContrast: 4.7
+
     // Dim text on liquid glass (subtitles, placeholders, weekday labels): the dimmest mix of
-    // text and surface colour that still gives 5:1 (4.5:1 plus a margin) against the worst
-    // backdrop the glass can show: white behind light text, black behind dark text, through
-    // the legibility and tint above (liquidglass.frag)
+    // text and surface colour that still gives glassSubtextContrast against the worst backdrop
+    // of both glass kinds in use: the glass tiles above, and the screenshot glass (bar, left
+    // sidebar: white behind light text, black behind dark text, through the legibility and
+    // tint above, liquidglass.frag)
     function relativeLuminance(c) {
         const f = x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
         return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
@@ -65,11 +87,13 @@ Singleton {
         const k = liquidGlassLegibility, a = liquidGlassTintAlpha;
         const worst = m3colors.darkmode ? 1 : 0;
         const g = c => (1 - a) * ((1 - k) * worst + k * c) + a * c;
-        const lb = relativeLuminance(Qt.rgba(g(base.r), g(base.g), g(base.b), 1));
+        const backs = [relativeLuminance(Qt.rgba(g(base.r), g(base.g), g(base.b), 1)),
+            relativeLuminance(glassTileWorstBackdrop)];
+        const contrast = (l, lb) => (Math.max(l, lb) + 0.05) / (Math.min(l, lb) + 0.05);
         for (let p = 0.4; p < 1; p += 0.02) {
             const c = ColorUtils.mix(text, base, p);
             const l = relativeLuminance(c);
-            if ((Math.max(l, lb) + 0.05) / (Math.min(l, lb) + 0.05) >= 5.0)
+            if (backs.every(lb => contrast(l, lb) >= glassSubtextContrast))
                 return c;
         }
         return text;

@@ -27,7 +27,7 @@ Button {
     property bool glassAccent: root.toggled
     property color glassTint: root.glassAccent
         ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
-        : (Appearance.m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16))
+        : Appearance.glassTileTint
     property real baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     property real baseHeight: contentItem.implicitHeight + verticalPadding * 2
     property bool enableImplicitWidthAnimation: true

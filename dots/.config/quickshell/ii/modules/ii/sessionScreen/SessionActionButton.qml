@@ -37,7 +37,7 @@ RippleButton {
         tappable: false
         pressed: button.down || button.keyboardDown
         tint: button.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
-            : (Appearance.m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16))
+            : Appearance.glassTileTint
         Behavior on tint {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }

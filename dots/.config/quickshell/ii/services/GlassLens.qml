@@ -16,17 +16,27 @@ import qs.modules.compat
  * mango has no reload event: a reload_config keybind with no file change keeps look.conf's luma
  * until the next of these; `qs -c ii ipc call glassLens apply` sends it again.
  *
- * Legibility is sent from here too, only while liquid glass is on (0 with it off), so the
+ * Legibility (per theme too) is sent from here, only while liquid glass is on (0 with it off), so the
  * compositor's other lenses (OSD, notifications) keep look.conf's value unless glass is on.
  */
 Singleton {
     id: root
 
     readonly property bool enabled: Appearance.liquidGlass && Mango.active
-    readonly property real luma: Appearance.m3colors.darkmode ? 0.10 : 0.97
-    readonly property real defaultLegibility: 0.62
-    property real legibility: defaultLegibility
-    property bool _sentOn: false
+    // Per theme, from Appearance (the one place the tiles' colours are solved from)
+    readonly property real luma: Appearance.glassLensLuma
+    readonly property real defaultLegibility: Appearance.glassLensLegibility
+    // A live try (ipc legibility), else the theme's
+    property var legibilityOverride: null
+    readonly property real legibility: legibilityOverride ?? defaultLegibility
+
+    // mango's blur_params_brightness scales the lens output after legibility: Appearance needs
+    // it for the dim text colour (mango's default 0.9 when the config doesn't set it)
+    readonly property real blurBrightness: {
+        const m = /^\s*blur_params_brightness\s*=\s*([0-9.]+)/m.exec(Mango.configText);
+        return m ? parseFloat(m[1]) : 0.9;
+    }
+    onBlurBrightnessChanged: Appearance.glassBlurBrightness = blurBrightness
 
     function apply() {
         if (!Mango.active)
@@ -34,17 +44,19 @@ Singleton {
         if (root.enabled) {
             Mango.dispatch(`setoption,blur_lens_luma,${root.luma.toFixed(2)}`);
             Mango.dispatch(`setoption,blur_lens_legibility,${root.legibility.toFixed(2)}`);
-            root._sentOn = true;
-        } else if (root._sentOn) {
+        } else {
+            // also after a reload, which brings back look.conf's legibility
             Mango.dispatch("setoption,blur_lens_legibility,0");
-            root._sentOn = false;
         }
     }
 
     onLumaChanged: applyTimer.restart()
     onEnabledChanged: applyTimer.restart()
     onLegibilityChanged: applyTimer.restart()
-    Component.onCompleted: applyTimer.restart()
+    Component.onCompleted: {
+        Appearance.glassBlurBrightness = root.blurBrightness;
+        applyTimer.restart();
+    }
 
     // After mango's own reload has run: it reloads on save too, so wait a moment
     Timer {
@@ -99,7 +111,7 @@ Singleton {
         }
         // Try a legibility live (0..1), or "default"
         function legibility(value: string): void {
-            root.legibility = value === "default" ? root.defaultLegibility : parseFloat(value);
+            root.legibilityOverride = value === "default" ? null : parseFloat(value);
         }
         // Try blur passes for glass live (0 = same as other blur)
         function passes(value: int): void {

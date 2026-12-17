@@ -16,7 +16,7 @@ Item {
     id: root
 
     property real radius: 28
-    property color tint: Appearance.m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16)
+    property color tint: Appearance.glassTileTint
     property real rim: 0.85
     property real hairline: Appearance.m3colors.darkmode ? 0.28 : 0.14
     property real shadow: 1
