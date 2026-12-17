@@ -86,14 +86,19 @@ Item {
         visible: root.glassTiles && area !== null
         interactive: false
         radius: 24
+        // Animate only when the card changes shape (tab switch, empty state <-> content), so it
+        // tracks the window width live (Ctrl+O) instead of lagging behind it
+        property bool morph: false
+        onAreaChanged: { morph = true; morphTimer.restart(); }
+        Timer { id: morphTimer; interval: 700; onTriggered: cardTile.morph = false }
         x: contentLayout.x + cardFrame.x + swipeView.x + at.x - pad
         y: contentLayout.y + cardFrame.y + swipeView.y + at.y - pad
         width: (area?.width ?? 0) + pad * 2
         height: (area?.height ?? 0) + pad * 2
-        Behavior on x { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-        Behavior on y { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-        Behavior on width { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-        Behavior on height { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on x { enabled: cardTile.visible && cardTile.morph; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on y { enabled: cardTile.visible && cardTile.morph; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on width { enabled: cardTile.visible && cardTile.morph; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on height { enabled: cardTile.visible && cardTile.morph; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
     }
 
     ColumnLayout {

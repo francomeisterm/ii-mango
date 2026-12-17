@@ -384,6 +384,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 // Glass tiles: the list (and the card under it) starts below the status pill, so
                 // messages never scroll under it off the glass
                 anchors.topMargin: root.glassTiles ? statusBg.implicitHeight + statusBg.anchors.topMargin + 10 : 0
+                clip: root.glassTiles // nothing under the status pill or outside the card
                 spacing: 10
                 popin: false
                 topMargin: root.glassTiles ? 10 : statusBg.implicitHeight + statusBg.anchors.topMargin * 2
