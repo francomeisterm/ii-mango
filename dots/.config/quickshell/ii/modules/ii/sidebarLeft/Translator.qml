@@ -4,6 +4,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.ii.sidebarLeft.translator
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -13,6 +14,13 @@ import Quickshell.Io
  */
 Item {
     id: root
+
+    // Glass tiles: as in AiChat.qml; the card is the translation, the input tile the source
+    // language button and the text to translate
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    readonly property bool glassTilesShown: glassTiles && SwipeView.isCurrentItem
+    readonly property Item glassCard: outputFlickable
+    readonly property Item glassFit: null
 
     // Sizes
     property real padding: 4
@@ -100,13 +108,26 @@ Item {
         }
     }
 
+    GlassTile { // Glass tiles: the input (source language and text)
+        visible: root.glassTilesShown
+        interactive: false
+        x: translatorLayout.x + sourceLanguageButton.x - 4
+        y: translatorLayout.y + sourceLanguageButton.y - 4
+        width: inputCanvas.width + 8
+        height: inputCanvas.y + inputCanvas.height - sourceLanguageButton.y + 8
+        radius: 22
+    }
+
     ColumnLayout {
+        id: translatorLayout
         anchors {
             fill: parent
             margins: root.padding
         }
+        spacing: root.glassTiles ? 18 : 5
 
         StyledFlickable {
+            id: outputFlickable
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: contentColumn.implicitHeight

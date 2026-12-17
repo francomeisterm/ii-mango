@@ -14,6 +14,13 @@ import Quickshell.Io
 Item {
     id: root
     property real padding: 4
+    // Glass tiles (left sidebar window): status pill, suggestions and input are tiles while this
+    // is the current page; the shared content card (SidebarLeftContent) covers glassCard, or
+    // shrinks to glassFit when there is nothing to show
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    readonly property bool glassTilesShown: glassTiles && SwipeView.isCurrentItem
+    readonly property Item glassCard: messageListView
+    readonly property Item glassFit: placeholder.shown ? placeholder.fitItem : null
     property var inputField: messageInputField
     property string commandPrefix: "/"
 
@@ -234,6 +241,17 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
     }
 
+    GlassTile { // Glass tiles: the suggestions (one tile for all of them)
+        visible: root.glassTilesShown && suggestions.visible
+        interactive: false
+        // Exactly the buttons' area: the layout's 10 px keep it apart from the input tile
+        x: columnLayout.x + suggestions.x
+        y: columnLayout.y + suggestions.y
+        width: suggestions.width
+        height: suggestions.height
+        radius: 18
+    }
+
     component StatusItem: MouseArea {
         id: statusItem
         property string icon
@@ -279,7 +297,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             fill: parent
             margins: root.padding
         }
-        spacing: root.padding
+        spacing: root.glassTiles ? 10 : root.padding
 
         Item {
             // Messages
@@ -297,7 +315,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             StyledRectangularShadow {
                 z: 1
                 target: statusBg
-                opacity: messageListView.atYBeginning ? 0 : 1
+                opacity: messageListView.atYBeginning || root.glassTiles ? 0 : 1
                 visible: opacity > 0
                 Behavior on opacity {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
@@ -314,9 +332,16 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 implicitWidth: statusRowLayout.implicitWidth + 10 * 2
                 implicitHeight: Math.max(statusRowLayout.implicitHeight, 38)
                 radius: Appearance.rounding.normal - root.padding
-                color: messageListView.atYBeginning ? Appearance.colors.colLayer2 : Appearance.colors.colLayer2Base
+                color: root.glassTiles ? "transparent" : messageListView.atYBeginning ? Appearance.colors.colLayer2 : Appearance.colors.colLayer2Base
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                }
+                GlassTile { // Glass tiles: the status pill
+                    z: -1
+                    visible: root.glassTilesShown
+                    interactive: false
+                    anchors.fill: parent
+                    radius: height / 2
                 }
                 RowLayout {
                     id: statusRowLayout
@@ -356,9 +381,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 id: messageListView
                 z: 0
                 anchors.fill: parent
+                // Glass tiles: the list (and the card under it) starts below the status pill, so
+                // messages never scroll under it off the glass
+                anchors.topMargin: root.glassTiles ? statusBg.implicitHeight + statusBg.anchors.topMargin + 10 : 0
                 spacing: 10
                 popin: false
-                topMargin: statusBg.implicitHeight + statusBg.anchors.topMargin * 2
+                topMargin: root.glassTiles ? 10 : statusBg.implicitHeight + statusBg.anchors.topMargin * 2
 
                 touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
                 mouseScrollFactor: Config.options.interactions.scrolling.mouseScrollFactor * 1.4
@@ -394,7 +422,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             }
 
             PagePlaceholder {
+                id: placeholder
                 z: 2
+                anchors.topMargin: root.glassTiles ? messageListView.anchors.topMargin : -30 * (1 - opacity)
                 shown: Ai.messageIDs.length === 0
                 icon: "neurology"
                 title: Translation.tr("Large language models")
@@ -473,8 +503,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             id: inputWrapper
             property real spacing: 5
             Layout.fillWidth: true
-            radius: Appearance.rounding.normal - root.padding
-            color: Appearance.colors.colLayer2
+            radius: root.glassTiles ? 22 : Appearance.rounding.normal - root.padding
+            color: root.glassTiles ? "transparent" : Appearance.colors.colLayer2
+            GlassTile { // Glass tiles: the input box
+                visible: root.glassTilesShown
+                interactive: false
+                anchors.fill: parent
+                radius: parent.radius
+            }
             implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + spacing, 45) + (attachedFileIndicator.implicitHeight + spacing + attachedFileIndicator.anchors.topMargin)
             clip: true
 
@@ -516,7 +552,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         anchors.fill: parent
                         wrapMode: TextArea.Wrap
                         padding: 10
-                        color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
+                        color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.colors.colOnLayer1
                         placeholderText: Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
 
                         background: null

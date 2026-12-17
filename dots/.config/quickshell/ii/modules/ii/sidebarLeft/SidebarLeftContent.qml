@@ -6,6 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Qt.labs.synchronizer
+import Quickshell
 
 Item {
     id: root
@@ -13,7 +14,11 @@ Item {
     // On liquid glass (set by SidebarLeft.qml), text stays off the clear bevel at the edge
     property bool liquidGlass: false
     property int sidebarPadding: 10
-    readonly property int edgePadding: liquidGlass ? Appearance.liquidGlassTextInset : sidebarPadding
+    // Glass tiles (read off the window it sits in: the docked sidebar, not the detached window):
+    // no slab; the tab bar and one content card shared by the pages are tiles here, the pages
+    // add their own (status, suggestions, input) while current
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    readonly property int edgePadding: glassTiles ? 0 : liquidGlass ? Appearance.liquidGlassTextInset : sidebarPadding
     anchors.fill: parent
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable
@@ -25,6 +30,13 @@ Item {
         ...((root.animeEnabled && !root.animeCloset) ? [{"icon": "bookmark_heart", "name": Translation.tr("Anime")}] : [])
     ]
     property int tabCount: swipeView.count
+
+    property var pages: ({})
+    function page(name, component) {
+        if (!root.pages[name])
+            root.pages[name] = component.createObject(root);
+        return root.pages[name];
+    }
 
     function focusActiveItem() {
         swipeView.currentItem.forceActiveFocus()
@@ -43,7 +55,49 @@ Item {
         }
     }
 
+    // Where `item` sits inside `ancestor` (re-evaluated when any step moves)
+    function offsetIn(item, ancestor) {
+        let x = 0, y = 0;
+        for (let i = item; i && i !== ancestor; i = i.parent) {
+            x += i.x;
+            y += i.y;
+        }
+        return Qt.point(x, y);
+    }
+
+    GlassTile { // Glass tiles: the tab bar
+        visible: root.glassTiles && tabToolbar.visible
+        interactive: false
+        x: contentLayout.x + tabToolbar.x
+        y: contentLayout.y + tabToolbar.y
+        width: tabToolbar.width
+        height: tabToolbar.height
+        radius: height / 2
+    }
+
+    GlassTile { // Glass tiles: the content card, shared by the pages. Outside the SwipeView, so
+        // only the content swipes: it covers the current page's glassCard, or shrinks to its
+        // glassFit (the empty state's icon and text). Animates its real geometry, never scale.
+        id: cardTile
+        readonly property Item page: swipeView.currentItem
+        readonly property Item area: page?.glassFit ?? page?.glassCard ?? null
+        readonly property real pad: page?.glassFit ? 24 : 0
+        readonly property point at: area ? root.offsetIn(area, page) : Qt.point(0, 0)
+        visible: root.glassTiles && area !== null
+        interactive: false
+        radius: 24
+        x: contentLayout.x + cardFrame.x + swipeView.x + at.x - pad
+        y: contentLayout.y + cardFrame.y + swipeView.y + at.y - pad
+        width: (area?.width ?? 0) + pad * 2
+        height: (area?.height ?? 0) + pad * 2
+        Behavior on x { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on y { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on width { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on height { enabled: cardTile.visible; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+    }
+
     ColumnLayout {
+        id: contentLayout
         anchors {
             fill: parent
             margins: root.edgePadding
@@ -51,9 +105,11 @@ Item {
         spacing: sidebarPadding
 
         Toolbar {
+            id: tabToolbar
             visible: tabButtonList.length > 0
             Layout.alignment: Qt.AlignHCenter
             enableShadow: false
+            colBackground: root.glassTiles ? "transparent" : Appearance.m3colors.m3surfaceContainer
             ToolbarTabBar {
                 id: tabBar
                 Layout.alignment: Qt.AlignHCenter
@@ -63,12 +119,13 @@ Item {
         }
 
         Rectangle {
+            id: cardFrame
             Layout.fillWidth: true
             Layout.fillHeight: true
             implicitWidth: swipeView.implicitWidth
             implicitHeight: swipeView.implicitHeight
             radius: Appearance.rounding.normal
-            color: Appearance.colors.colLayer1
+            color: root.glassTiles ? "transparent" : Appearance.colors.colLayer1
 
             SwipeView { // Content pages
                 id: swipeView
@@ -86,11 +143,14 @@ Item {
                     }
                 }
 
+                // Each page is made once and kept: rebuilding them whenever this list re-evaluates
+                // (config load, policy change) destroyed pages under live bindings ("commandPrefix
+                // of null") and lost their state
                 contentChildren: [
-                    ...(root.aiChatEnabled ? [aiChat.createObject()] : []),
-                    ...(root.translatorEnabled ? [translator.createObject()] : []),
-                    ...((root.tabButtonList.length === 0 || (!root.aiChatEnabled && !root.translatorEnabled && root.animeCloset)) ? [placeholder.createObject()] : []),
-                    ...(root.animeEnabled ? [anime.createObject()] : []),
+                    ...(root.aiChatEnabled ? [root.page("aiChat", aiChat)] : []),
+                    ...(root.translatorEnabled ? [root.page("translator", translator)] : []),
+                    ...((root.tabButtonList.length === 0 || (!root.aiChatEnabled && !root.translatorEnabled && root.animeCloset)) ? [root.page("placeholder", placeholder)] : []),
+                    ...(root.animeEnabled ? [root.page("anime", anime)] : []),
                 ]
             }
         }

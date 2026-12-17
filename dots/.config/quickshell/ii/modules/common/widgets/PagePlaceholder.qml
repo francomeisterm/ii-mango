@@ -12,6 +12,8 @@ Item {
     property alias description: widgetDescriptionText.text
     property alias shape: shapeWidget.shape
     property alias descriptionHorizontalAlignment: widgetDescriptionText.horizontalAlignment
+    // The visible part (icon and text), for a glass card that shrinks to fit it
+    readonly property Item fitItem: placeholderColumn
 
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -26,6 +28,7 @@ Item {
     }
 
     ColumnLayout {
+        id: placeholderColumn
         anchors.centerIn: parent
         spacing: 5
 

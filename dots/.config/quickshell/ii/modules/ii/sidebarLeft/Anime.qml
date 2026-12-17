@@ -13,6 +13,11 @@ import Quickshell
 Item {
     id: root
     property real padding: 4
+    // Glass tiles: as in AiChat.qml
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    readonly property bool glassTilesShown: glassTiles && SwipeView.isCurrentItem
+    readonly property Item glassCard: responseArea
+    readonly property Item glassFit: placeholderItem.shown ? placeholderItem.fitItem : null
 
     property var inputField: tagInputField
     readonly property var responses: Booru.responses
@@ -141,15 +146,26 @@ Item {
     }
 
 
+    GlassTile { // Glass tiles: the tag suggestions (one tile for all of them)
+        visible: root.glassTilesShown && tagSuggestions.visible
+        interactive: false
+        x: columnLayout.x + tagSuggestions.x
+        y: columnLayout.y + tagSuggestions.y
+        width: tagSuggestions.width
+        height: tagSuggestions.height
+        radius: 18
+    }
+
     ColumnLayout {
         id: columnLayout
         anchors {
             fill: parent
             margins: root.padding
         }
-        spacing: root.padding
+        spacing: root.glassTiles ? 10 : root.padding
 
         Item {
+            id: responseArea
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -323,8 +339,14 @@ Item {
             id: tagInputContainer
             property real columnSpacing: 5
             Layout.fillWidth: true
-            radius: Appearance.rounding.normal - root.padding
-            color: Appearance.colors.colLayer2
+            radius: root.glassTiles ? 22 : Appearance.rounding.normal - root.padding
+            color: root.glassTiles ? "transparent" : Appearance.colors.colLayer2
+            GlassTile { // Glass tiles: the input box
+                visible: root.glassTilesShown
+                interactive: false
+                anchors.fill: parent
+                radius: parent.radius
+            }
             implicitWidth: tagInputField.implicitWidth
             implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin 
                 + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + columnSpacing, 45)
@@ -347,7 +369,7 @@ Item {
                     wrapMode: TextArea.Wrap
                     Layout.fillWidth: true
                     padding: 10
-                    color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
+                    color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.colors.colOnLayer1
                     renderType: Text.NativeRendering
                     placeholderText: Translation.tr('Enter tags, or "%1" for commands').arg(root.commandPrefix)
 

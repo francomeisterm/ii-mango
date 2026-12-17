@@ -95,6 +95,19 @@ Singleton {
         }
         return accent;
     }
+    // Long text on glass (chat messages): at least 7:1, with the same margin as above
+    readonly property real glassLongTextContrast: 7.5
+    // A surface on a glass tile that holds long text (message bubbles): the theme's surface,
+    // as see-through as it can be while `text` keeps `target` over the tile's worst backdrop
+    function glassSolidFill(surface, text, target) {
+        const b = glassTileWorstBackdrop, tl = relativeLuminance(text);
+        for (let a = 0.3; a < 1; a += 0.05) {
+            const l = relativeLuminance(Qt.rgba(surface.r * a + b.r * (1 - a), surface.g * a + b.g * (1 - a), surface.b * a + b.b * (1 - a), 1));
+            if ((Math.max(l, tl) + 0.05) / (Math.min(l, tl) + 0.05) >= target)
+                return ColorUtils.transparentize(surface, 1 - a);
+        }
+        return surface;
+    }
     // Text keeps this far from a glass tile's edge: mango's lens bevel (blur_lens_width 22) clears
     // part of the legibility near the edge; measured 21 px in it's back to the flat value
     readonly property int glassTileTextInset: 20

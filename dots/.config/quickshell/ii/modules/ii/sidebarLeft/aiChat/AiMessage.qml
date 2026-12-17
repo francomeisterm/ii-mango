@@ -27,7 +27,10 @@ Rectangle {
     implicitHeight: columnLayout.implicitHeight + root.messagePadding * 2
 
     radius: Appearance.rounding.normal
-    color: Appearance.colors.colLayer1
+    // Glass tiles: long text gets a more solid bubble, solved for 7:1 over the card's worst backdrop
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    color: glassTiles ? Appearance.glassSolidFill(Appearance.colors.colLayer1Base, Appearance.colors.colOnLayer1, Appearance.glassLongTextContrast)
+        : Appearance.colors.colLayer1
 
     function saveMessage() {
         if (!root.editing) return;

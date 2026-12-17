@@ -14,7 +14,8 @@ Scope { // Scope
     property bool detach: false
     property bool pin: false
     property Component contentComponent: SidebarLeftContent {
-        // The docked window draws it on liquid glass unless pinned or hugging
+        // The docked window draws it on liquid glass unless pinned or hugging (screenshot glass);
+        // with glass tiles the content draws its own tiles (it reads glassTiles off its window)
         liquidGlass: Appearance.liquidGlass && !Config.options.sidebar.hug && !root.pin && !root.detach
     }
     property Item sidebarContent
@@ -97,7 +98,12 @@ Scope { // Scope
             // Liquid glass, as in SidebarRight.qml: one screenshot per open, slide once it is done,
             // position known through ExclusionMode.Ignore + own top margin. Not when pinned: a
             // pinned sidebar reserves space, so it keeps the normal exclusion and plain fill.
-            readonly property bool liquidWanted: Appearance.liquidGlass && !hug && !root.pin && Appearance.barReserved !== null
+            // Glass tiles (GlassTile + mango blur_lens, as the right sidebar): no slab, the content
+            // draws a tile per part; no screenshot or known position needed, so pinned too (it keeps
+            // its exclusive zone and ExclusionMode.Normal). Replaces the screenshot glass below.
+            readonly property bool glassTilesWanted: Appearance.liquidGlass && !hug
+            readonly property bool glassTiles: glassTilesWanted && glassArmed
+            readonly property bool liquidWanted: Appearance.liquidGlass && !hug && !root.pin && Appearance.barReserved !== null && !glassTilesWanted
             readonly property bool liquid: liquidWanted && glassArmed
             readonly property bool opening: GlobalStates.sidebarLeftOpen && (glassShot.done || !liquid)
             // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
@@ -164,14 +170,16 @@ Scope { // Scope
             property bool glassArmed: false
             property bool glassNamespace: false
             function syncGlass() {
+                const wanted = liquidWanted || glassTilesWanted;
                 if (!visible) {
-                    glassArmed = liquidWanted;
-                    glassNamespace = liquidWanted;
-                } else if (!liquidWanted) {
+                    glassArmed = wanted;
+                    glassNamespace = wanted;
+                } else if (!wanted) {
                     glassArmed = false;
                 }
             }
             onLiquidWantedChanged: syncGlass()
+            onGlassTilesWantedChanged: syncGlass()
             onLiquidChanged: {
                 syncExclusion();
                 if (!liquid)
@@ -187,7 +195,9 @@ Scope { // Scope
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: glassNamespace ? "quickshell:sidebarLeftGlass" : "quickshell:sidebarLeft"
             // Scroll: blur behind the background (see BlurRegion)
-            BackgroundEffect.blurRegion: BlurRegion { target: panelWindow.liquid ? null : sidebarLeftBackground }
+            BackgroundEffect.blurRegion: panelWindow.glassTiles ? tileRegion : panelRegion
+            property Region panelRegion: BlurRegion { target: panelWindow.liquid ? null : sidebarLeftBackground }
+            property Region tileRegion: GlassTileRegion { window: panelWindow; active: panelWindow.glassTiles }
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
             WlrLayershell.keyboardFocus: GlobalStates.sidebarLeftOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             color: "transparent"
@@ -237,7 +247,7 @@ Scope { // Scope
             StyledRectangularShadow {
                 target: sidebarLeftBackground
                 radius: sidebarLeftBackground.radius
-                visible: !panelWindow.hug && !sidebarGlass.visible
+                visible: !panelWindow.hug && !sidebarGlass.visible && !panelWindow.glassTiles
             }
             LiquidGlass {
                 id: sidebarGlass
@@ -271,15 +281,15 @@ Scope { // Scope
                 width: panelWindow.hug ? panelWindow.sidebarWidth - panelWindow.hugRadius
                     : panelWindow.sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin
                 height: panelWindow.hug ? parent.height : parent.height - Appearance.sizes.hyprlandGapsOut * 2
-                color: sidebarGlass.visible ? "transparent" : Appearance.colors.colLayer0
-                border.width: panelWindow.hug || sidebarGlass.visible ? 0 : 1
+                color: sidebarGlass.visible || panelWindow.glassTiles ? "transparent" : Appearance.colors.colLayer0
+                border.width: panelWindow.hug || sidebarGlass.visible || panelWindow.glassTiles ? 0 : 1
                 border.color: Appearance.colors.colLayer0Border
                 // Hug: square, the concave corners below join it to the bar and the screen edge
                 radius: panelWindow.hug ? 0 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
                 GlassRim { // Not when hugging: a full-height straight rim just reads as a stripe
                     anchors.fill: parent
-                    active: !panelWindow.hug && !sidebarGlass.visible
+                    active: !panelWindow.hug && !sidebarGlass.visible && !panelWindow.glassTiles
                     radius: sidebarLeftBackground.radius
                     rimTop: !panelWindow.hug
                     rimBottom: !panelWindow.hug
