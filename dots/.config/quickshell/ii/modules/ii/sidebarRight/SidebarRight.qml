@@ -123,7 +123,11 @@ Scope {
             screenY: panelWindow.outY + y
             backdrop: glassShot.backdrop
             readonly property bool debug: Appearance.liquidGlassDebug
-            refraction: debug ? 0 : 42
+            bezel: Appearance.liquidGlassBezel
+            refraction: debug ? 0 : 48
+            legibility: debug ? 0 : Appearance.liquidGlassLegibility
+            edgeClear: debug ? 0 : Appearance.liquidGlassEdgeClear
+            edgeRange: Appearance.liquidGlassEdgeRange
             dispersion: debug ? 0 : 0.08
             blur: debug ? 0 : 12 // frosted, like the KDE Tahoe "Frosted" preset
             rim: debug ? 0 : 0.75

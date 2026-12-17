@@ -51,8 +51,11 @@ Item { // Bar content region
         width: barBackground.width
         height: barBackground.height
         radius: barBackground.radius
-        bezel: 12
-        refraction: Appearance.liquidGlassDebug ? 0 : 26
+        bezel: 9
+        refraction: Appearance.liquidGlassDebug ? 0 : 22
+        legibility: Appearance.liquidGlassDebug ? 0 : Appearance.liquidGlassLegibility
+        edgeClear: Appearance.liquidGlassDebug ? 0 : Appearance.liquidGlassEdgeClear
+        edgeRange: Appearance.liquidGlassEdgeRange
         dispersion: Appearance.liquidGlassDebug ? 0 : 0.08
         blur: Appearance.liquidGlassDebug ? 0 : 3
         rim: Appearance.liquidGlassDebug ? 0 : 0.75
@@ -70,7 +73,7 @@ Item { // Bar content region
         screenX: posInWindow.x
         screenY: posInWindow.y
         backdrop: glassWallpaper.backdrop
-        tint: Appearance.liquidGlassDebug ? "transparent" : barBackground.glassTint
+        tint: Appearance.liquidGlassDebug ? "transparent" : Appearance.liquidGlassPanelTint
     }
     // Background
     Rectangle {

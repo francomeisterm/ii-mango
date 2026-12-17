@@ -21,7 +21,8 @@ import qs.modules.ii.sidebarRight.wifiNetworks
 Item {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
-    property int sidebarPadding: 10
+    // On liquid glass, text stays off the clear bevel at the edge
+    property int sidebarPadding: liquidGlass ? Appearance.liquidGlassTextInset : 10
     property string settingsQmlPath: Quickshell.shellPath("settings.qml")
     property bool showAudioOutputDialog: false
     property bool showAudioInputDialog: false

@@ -40,9 +40,40 @@ Singleton {
     readonly property bool liquidGlass: (Config?.options.appearance.transparency.enable ?? false)
         && (Config?.options.appearance.transparency.liquidGlass ?? false)
     readonly property bool liquidGlassDebug: Config?.options.appearance.transparency.liquidGlassDebug ?? false
-    // Panels full of text need a frosted middle over busy windows: at most 40% see-through,
-    // the theme's own surface colour. The bevel at the edge stays clear and refracts.
-    readonly property color liquidGlassPanelTint: ColorUtils.transparentize(colors.colLayer0Base, Math.min(backgroundTransparency, 0.40))
+    // Panels full of text: a light theme-surface tint, with the shader's legibility pulling the
+    // backdrop's brightness towards it (colour kept) so text reads over any window, and the
+    // bevel left as clear glass (edgeClear, its brightness tamed by edgeRange). Text keeps
+    // liquidGlassTextInset px from the edge, where legibility is at full strength.
+    readonly property real liquidGlassTintAlpha: 0.25
+    readonly property color liquidGlassPanelTint: ColorUtils.transparentize(colors.colLayer0Base, 1 - liquidGlassTintAlpha)
+    readonly property real liquidGlassLegibility: 0.70
+    readonly property real liquidGlassEdgeClear: 0.85
+    readonly property real liquidGlassEdgeRange: 0.6
+    readonly property int liquidGlassBezel: 18
+    readonly property int liquidGlassTextInset: 16
+    // Dim text on liquid glass (subtitles, placeholders, weekday labels): the dimmest mix of
+    // text and surface colour that still gives 5:1 (4.5:1 plus a margin) against the worst
+    // backdrop the glass can show: white behind light text, black behind dark text, through
+    // the legibility and tint above (liquidglass.frag)
+    function relativeLuminance(c) {
+        const f = x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+        return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    }
+    readonly property color liquidGlassSubtext: {
+        const base = colors.colLayer0Base;
+        const text = colors.colOnLayer0;
+        const k = liquidGlassLegibility, a = liquidGlassTintAlpha;
+        const worst = m3colors.darkmode ? 1 : 0;
+        const g = c => (1 - a) * ((1 - k) * worst + k * c) + a * c;
+        const lb = relativeLuminance(Qt.rgba(g(base.r), g(base.g), g(base.b), 1));
+        for (let p = 0.4; p < 1; p += 0.02) {
+            const c = ColorUtils.mix(text, base, p);
+            const l = relativeLuminance(c);
+            if ((Math.max(l, lb) + 0.05) / (Math.min(l, lb) + 0.05) >= 5.0)
+                return c;
+        }
+        return text;
+    }
     // Space the bar keeps clear at the top of the screen, for panels that ignore exclusive
     // zones so that their position on the output is known
     readonly property real barTopInset: {
@@ -129,7 +160,7 @@ Singleton {
     }
 
     colors: QtObject {
-        property color colSubtext: m3colors.m3outline
+        property color colSubtext: root.liquidGlass ? root.liquidGlassSubtext : m3colors.m3outline
         // Layer 0
         property color colLayer0Base: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)

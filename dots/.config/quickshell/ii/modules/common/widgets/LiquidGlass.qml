@@ -23,6 +23,15 @@ Item {
     property real rim: 0.75
     property real shadow: 1
     property color tint: Qt.rgba(1, 1, 1, 0.08)
+    // Pulls the backdrop's brightness towards the tint's while keeping its colour, so text on
+    // the glass stays readable over any window; 0 = off
+    property real legibility: 0
+    // How much of tint, legibility and blur is taken off at the curved edge, so the bevel
+    // stays clear glass; 0 = off
+    property real edgeClear: 0
+    // How far the rim's brightness may stray from the tint's where edgeClear applies: tames a
+    // white window seen through the bevel of dark glass while keeping its colour
+    property real edgeRange: 0.6
 
     default property alias content: inner.data
 
@@ -49,6 +58,9 @@ Item {
         property real saturation: root.saturation
         property real rim: root.rim
         property real shadow: root.shadow
+        property real legibility: root.legibility
+        property real edgeClear: root.edgeClear
+        property real edgeRange: root.edgeRange
     }
 
     Item {

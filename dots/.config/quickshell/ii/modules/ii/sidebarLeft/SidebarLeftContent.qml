@@ -10,7 +10,10 @@ import Qt.labs.synchronizer
 Item {
     id: root
     required property var scopeRoot
+    // On liquid glass (set by SidebarLeft.qml), text stays off the clear bevel at the edge
+    property bool liquidGlass: false
     property int sidebarPadding: 10
+    readonly property int edgePadding: liquidGlass ? Appearance.liquidGlassTextInset : sidebarPadding
     anchors.fill: parent
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable
@@ -43,7 +46,7 @@ Item {
     ColumnLayout {
         anchors {
             fill: parent
-            margins: sidebarPadding
+            margins: root.edgePadding
         }
         spacing: sidebarPadding
 

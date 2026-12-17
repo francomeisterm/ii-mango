@@ -22,6 +22,9 @@ layout(std140, binding = 0) uniform buf {
     float saturation;
     float rim;         // edge highlight strength
     float shadow;
+    float legibility;  // 0..1: pulls brightness toward the tint's, keeps the backdrop's colour
+    float edgeClear;   // 0..1: how much of tint, legibility and blur is removed at the curved edge
+    float edgeRange;   // brightness range kept at the rim: 0.35 = calm, 0.6 = default, 10 = unlimited
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -73,7 +76,7 @@ void main() {
 
     // golden-angle blur on pre-filtered mips, rotated per pixel so no ghost copies show up
     float rot = noise(gl_FragCoord.xy) * 6.2831853;
-    float blurR = max(blurPx * mix(1.0, 0.5, u), 0.01);
+    float blurR = max(blurPx * mix(1.0, 0.5 * (1.0 - edgeClear * 0.6), u), 0.01);
     float lod = clamp(log2(max(blurR * texScale * 0.6, 1.0)), 0.0, 6.0);
     vec3 col = vec3(0.0);
     float sum = 0.0;
@@ -92,7 +95,20 @@ void main() {
     // vibrancy + tint (Qt hands the colour over premultiplied)
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(luma), col, saturation);
-    col = col * (1.0 - tint.a) + tint.rgb;
+    float edge = edgeClear * smoothstep(0.15, 0.95, u);             // 0 in the middle, edgeClear at the rim
+    vec3 surf = tint.rgb / max(tint.a, 1e-3);
+    if (legibility > 0.0 || edgeClear > 0.0) {
+        const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+        float y = dot(col, W), ys = dot(surf, W);
+        float d = y - ys;
+        float soft = ys + d * edgeRange / (edgeRange + abs(d));     // rim: near-surface tones stay, extremes are tamed
+        float y2 = mix(mix(y, ys, legibility), soft, edge);
+        vec3 chroma = (col - y) * mix(1.0, 0.35, legibility * (1.0 - edge));
+        vec3 lim = mix(y2 / max(-chroma, vec3(1e-5)), (1.0 - y2) / max(chroma, vec3(1e-5)), step(0.0, chroma));
+        col = y2 + chroma * clamp(min(lim.r, min(lim.g, lim.b)), 0.0, 1.0);   // exact gamut limit, y2 holds
+    }
+    float ta = tint.a * (1.0 - edge);
+    col = col * (1.0 - ta) + surf * ta;
 
     // light from the top-left, weaker bounce on the opposite edge
     float facing = dot(g, normalize(vec2(-0.6, -0.8)));

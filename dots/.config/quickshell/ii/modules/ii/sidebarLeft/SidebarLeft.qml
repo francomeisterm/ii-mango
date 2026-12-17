@@ -13,7 +13,10 @@ Scope { // Scope
     id: root
     property bool detach: false
     property bool pin: false
-    property Component contentComponent: SidebarLeftContent {}
+    property Component contentComponent: SidebarLeftContent {
+        // The docked window draws it on liquid glass unless pinned or hugging
+        liquidGlass: Appearance.liquidGlass && !Config.options.sidebar.hug && !root.pin && !root.detach
+    }
     property Item sidebarContent
 
     function toggleDetach() {
@@ -206,7 +209,11 @@ Scope { // Scope
                 screenY: panelWindow.outY + y
                 backdrop: glassShot.backdrop
                 readonly property bool debug: Appearance.liquidGlassDebug
-                refraction: debug ? 0 : 42
+                bezel: Appearance.liquidGlassBezel
+                refraction: debug ? 0 : 48
+                legibility: debug ? 0 : Appearance.liquidGlassLegibility
+                edgeClear: debug ? 0 : Appearance.liquidGlassEdgeClear
+                edgeRange: Appearance.liquidGlassEdgeRange
                 dispersion: debug ? 0 : 0.08
                 blur: debug ? 0 : 12 // frosted, like the KDE Tahoe "Frosted" preset
                 rim: debug ? 0 : 0.75
