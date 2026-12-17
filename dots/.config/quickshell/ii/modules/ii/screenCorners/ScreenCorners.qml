@@ -144,10 +144,19 @@ Scope {
             required property var modelData
             property var monitor: Hyprland.monitorFor(modelData)
 
-            // Hide when fullscreen
-            property var workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor.name)
-            property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
-            property bool fullscreen: activeWorkspaceWithFullscreen != undefined
+            // Hide when the active window on this screen is fullscreen. From the toplevel list
+            // (foreign-toplevel), not Hyprland.workspaces, which the mango compat layer leaves
+            // empty: the corners stayed mapped over fullscreen games, four Overlay surfaces
+            // above the game, and direct scanout needs the game to be the only thing drawn.
+            property bool fullscreen: ToplevelManager.toplevels.values.some(t => {
+                if (!t.fullscreen || !t.activated)
+                    return false;
+                const screens = t.screens;
+                for (let i = 0; i < screens.length; i++)
+                    if (screens[i] === modelData)
+                        return true;
+                return false;
+            })
 
             CornerPanelWindow {
                 screen: modelData
