@@ -159,7 +159,14 @@ Scope { // Scope
             }
             Component.onCompleted: {
                 syncExclusion();
-                syncGlass();
+                // Glass tiles need no screenshot: a new window (e.g. re-attached, shown at once)
+                // gets the glass namespace before it maps
+                if (glassTilesWanted) {
+                    glassNamespace = true;
+                    glassArmed = true;
+                } else {
+                    syncGlass();
+                }
             }
             // Glass turns on only while the panel is hidden: shown, it has no screenshot to refract
             // (it can't take one of itself), and it would close while waiting for one. Turning glass
@@ -176,6 +183,8 @@ Scope { // Scope
                     glassNamespace = wanted;
                 } else if (!wanted) {
                     glassArmed = false;
+                } else if (glassTilesWanted && glassNamespace) {
+                    glassArmed = true; // tiles back on while shown (pinned): the namespace never left
                 }
             }
             onLiquidWantedChanged: syncGlass()
