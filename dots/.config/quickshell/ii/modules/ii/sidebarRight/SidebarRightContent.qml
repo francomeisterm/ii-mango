@@ -64,8 +64,9 @@ Item {
         // Hug: square, the concave corners in SidebarRight.qml join it to the bar and the screen edge
         radius: root.hug ? 0 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
-        GlassRim { // Hug: only the left edge faces the screen content
+        GlassRim { // Not when hugging: a full-height straight rim just reads as a stripe
             anchors.fill: parent
+            active: !root.hug
             radius: sidebarRightBackground.radius
             rimTop: !root.hug
             rimBottom: !root.hug
