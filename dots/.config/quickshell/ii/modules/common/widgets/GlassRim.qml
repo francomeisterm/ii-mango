@@ -30,8 +30,9 @@ Item {
     property bool rimRight: true
     property bool sheen: true
     property bool active: true // e.g. false while the panel has no background
-    // White highlights read stronger on a light panel, so tone them down there
-    property real strength: Appearance.m3colors.darkmode ? 1.0 : 0.9
+    // White highlights read stronger on a light panel, so tone them down there; the compositor
+    // lens (mango blur_lens_edge_light) already lights the edge in the colours behind it
+    property real strength: Appearance.m3colors.darkmode ? 1.0 : 0.7
     // A faint dark hairline outside the light rim, so the edge still reads over a bright background
     property real outlineOpacity: Appearance.m3colors.darkmode ? 0.30 : 0.12
     readonly property real hideOffset: radius + rimWidth * 2
@@ -168,10 +169,10 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.85 * root.strength) }
-                    GradientStop { position: 0.2; color: Qt.rgba(1, 1, 1, 0.50 * root.strength) }
-                    GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.35 * root.strength) }
-                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.70 * root.strength) }
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.65 * root.strength) }
+                    GradientStop { position: 0.2; color: Qt.rgba(1, 1, 1, 0.35 * root.strength) }
+                    GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0.20 * root.strength) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.45 * root.strength) }
                 }
             }
             Glint {
