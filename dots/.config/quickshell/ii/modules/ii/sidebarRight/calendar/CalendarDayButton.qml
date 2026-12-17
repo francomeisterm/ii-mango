@@ -24,7 +24,7 @@ RippleButton {
         font.weight: bold ? Font.DemiBold : Font.Normal
         color: (isToday == 1) ? Appearance.m3colors.m3onPrimary : 
             (isToday == 0) ? Appearance.colors.colOnLayer1 : 
-            Appearance.colors.colOutlineVariant
+            Appearance.liquidGlass ? Appearance.colors.colSubtext : Appearance.colors.colOutlineVariant
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
