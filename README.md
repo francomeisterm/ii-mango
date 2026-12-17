@@ -14,6 +14,7 @@ The shell talks to mango's IPC directly. The bar, overview, sidebars, lock scree
 - Two styles, switched with `Ctrl+Super+P`: `ii` (Material, colored from the wallpaper) and `waffle` (Windows 11 look, still a work in progress upstream)
 - App search, clipboard history, emoji picker and a cheatsheet that reads the keybinds from your mango config
 - Region tools: screenshot, Google Lens, text recognition, on-screen translation and recording
+- Optional [liquid glass](LIQUID_GLASS.md) sidebars and bar, in the style of macOS Tahoe (off by default; tested only with the [`hdr-effects` mango](#1-mango))
 
 **The mango port**
 
@@ -149,5 +150,6 @@ For the shell itself, see the [illogical-impulse documentation](https://ii.clsty
 - [end-4](https://github.com/end-4/dots-hyprland) and contributors, for illogical-impulse. Their [original README](.github/README.upstream.md) has screenshots and the full credits.
 - [mangowm](https://github.com/mangowm/mango), for mango
 - [Quickshell](https://quickshell.org)
+- [MacShell](https://github.com/0-ss/MacShell), whose liquid glass shader shares techniques with ours (MIT, see [`licenses/`](licenses/))
 
 Licensed under the [GPL-3.0](LICENSE), like upstream. Code from other projects is listed in [`licenses/`](licenses/).
