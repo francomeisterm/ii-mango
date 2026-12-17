@@ -484,6 +484,7 @@ Singleton {
 
             property JsonObject tray: JsonObject {
                 property bool monochromeIcons: true
+                property list<string> colorIconIds: [] // tray items (id or title substring, case ignored) that keep their own colours under monochromeIcons
                 property bool showItemId: false
                 property bool invertPinnedItems: true // Makes the below a whitelist for the tray and blacklist for the pinned area
                 property list<var> pinnedItems: [ "Fcitx" ]

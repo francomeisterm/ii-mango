@@ -77,7 +77,7 @@ MouseArea {
 
     IconImage {
         id: trayIcon
-        visible: !Config.options.tray.monochromeIcons
+        visible: !root.monochrome
         // Theme names come as image://icon/<name>; ones with a custom path are left alone
         source: {
             const icon = String(root.item.icon);
@@ -89,8 +89,14 @@ MouseArea {
         height: parent.height
     }
 
+    readonly property bool monochrome: Config.options.tray.monochromeIcons
+        && !Config.options.tray.colorIconIds.some(id => {
+            // Id or title: Electron apps (Vesktop) register a generic id
+            const want = id.toLowerCase();
+            return (root.item.id ?? "").toLowerCase().includes(want) || (root.item.title ?? "").toLowerCase().includes(want);
+        })
     Loader {
-        active: Config.options.tray.monochromeIcons
+        active: root.monochrome
         anchors.fill: trayIcon
         sourceComponent: Item {
             Desaturate {
@@ -100,10 +106,12 @@ MouseArea {
                 source: trayIcon
                 desaturation: 0.8 // 1.0 means fully grayscale
             }
+            // Template icon, like the macOS menu bar: the icon's shape in the bar's text colour.
+            // Only tinting it kept white icons white, which vanish on a light bar.
             ColorOverlay {
                 anchors.fill: desaturatedIcon
                 source: desaturatedIcon
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.9)
+                color: Appearance.colors.colOnLayer0
             }
         }
     }
