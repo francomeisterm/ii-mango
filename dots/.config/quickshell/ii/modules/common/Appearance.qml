@@ -108,19 +108,25 @@ Singleton {
         const f = x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
         return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
     }
-    readonly property color liquidGlassSubtext: {
+    // Luminances of the worst backdrops dim text meets on glass (see above)
+    readonly property var glassWorstLuminances: {
         const base = colors.colLayer0Base;
-        const text = colors.colOnLayer0;
         const k = liquidGlassLegibility, a = liquidGlassTintAlpha;
         const worst = m3colors.darkmode ? 1 : 0;
         const g = c => (1 - a) * ((1 - k) * worst + k * c) + a * c;
-        const backs = [relativeLuminance(Qt.rgba(g(base.r), g(base.g), g(base.b), 1)),
+        return [relativeLuminance(Qt.rgba(g(base.r), g(base.g), g(base.b), 1)),
             relativeLuminance(glassTileWorstBackdrop), relativeLuminance(glassInnerWorstBackdrop)];
-        const contrast = (l, lb) => (Math.max(l, lb) + 0.05) / (Math.min(l, lb) + 0.05);
+    }
+    function glassReadable(c) {
+        const l = relativeLuminance(c);
+        return glassWorstLuminances.every(lb => (Math.max(l, lb) + 0.05) / (Math.min(l, lb) + 0.05) >= glassSubtextContrast);
+    }
+    readonly property color liquidGlassSubtext: {
+        const base = colors.colLayer0Base;
+        const text = colors.colOnLayer0;
         for (let p = 0.4; p < 1; p += 0.02) {
             const c = ColorUtils.mix(text, base, p);
-            const l = relativeLuminance(c);
-            if (backs.every(lb => contrast(l, lb) >= glassSubtextContrast))
+            if (glassReadable(c))
                 return c;
         }
         return text;
@@ -235,7 +241,9 @@ Singleton {
         property color colLayer1Base: m3colors.m3surfaceContainerLow
         property color colLayer1: root.flatGlass ? ColorUtils.transparentize(colLayer1Base, 0.96)
             : ColorUtils.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency);
-        property color colOnLayer1: m3colors.m3onSurfaceVariant;
+        // Glass: the theme's dim colour if it reads over the worst backdrop, else the solved one
+        property color colOnLayer1: root.liquidGlass && !root.glassReadable(m3colors.m3onSurfaceVariant)
+            ? root.liquidGlassSubtext : m3colors.m3onSurfaceVariant;
         property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.45);
         property color colLayer1Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency)
         property color colLayer1Active: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency);
