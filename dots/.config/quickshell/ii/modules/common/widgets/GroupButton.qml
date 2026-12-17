@@ -19,7 +19,15 @@ Button {
     property var releaseAction // When left clicking (release)
     property var altAction // When right clicking
     property var middleClickAction // When middle clicking
-    property bool bounce: true
+    property bool bounce: !glassTile
+    // Liquid glass: the background is a live GlassTile (its own gel spring on press, so the
+    // group's bounce and the press radius are off), tinted with glassTint
+    property bool glassTile: false
+    // Toggled buttons show the accent through the glass
+    property bool glassAccent: root.toggled
+    property color glassTint: root.glassAccent
+        ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
+        : (Appearance.m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.16))
     property real baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     property real baseHeight: contentItem.implicitHeight + verticalPadding * 2
     property bool enableImplicitWidthAnimation: true
@@ -43,9 +51,9 @@ Button {
     property color colBackgroundToggledHover: Appearance?.colors.colPrimaryHover ?? "#77699C"
     property color colBackgroundToggledActive: Appearance?.colors.colPrimaryActive ?? "#D6CEE2"
 
-    property real radius: root.down ? root.buttonRadiusPressed : root.buttonRadius
-    property real leftRadius: root.down ? root.buttonRadiusPressed : root.buttonRadius
-    property real rightRadius: root.down ? root.buttonRadiusPressed : root.buttonRadius
+    property real radius: root.down && !glassTile ? root.buttonRadiusPressed : root.buttonRadius
+    property real leftRadius: root.down && !glassTile ? root.buttonRadiusPressed : root.buttonRadius
+    property real rightRadius: root.down && !glassTile ? root.buttonRadiusPressed : root.buttonRadius
     property color color: root.enabled ? (root.toggled ? 
         (root.down ? colBackgroundToggledActive : 
             root.hovered ? colBackgroundToggledHover : 
@@ -118,21 +126,47 @@ Button {
     }
 
     property bool tabbedTo: root.focus && (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason)
-    background: Rectangle {
-        id: buttonBackground
-        topLeftRadius: root.leftRadius
-        topRightRadius: root.rightRadius
-        bottomLeftRadius: root.leftRadius
-        bottomRightRadius: root.rightRadius
+    background: Item {
         implicitHeight: 50
+        Rectangle {
+            id: buttonBackground
+            anchors.fill: parent
+            visible: !root.glassTile
+            topLeftRadius: root.leftRadius
+            topRightRadius: root.rightRadius
+            bottomLeftRadius: root.leftRadius
+            bottomRightRadius: root.rightRadius
 
-        color: root.color
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            color: root.color
+            Behavior on color {
+                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            }
+
+            border.width: root.tabbedTo ? 2 : 0
+            border.color: Appearance.colors.colSecondary
         }
-
-        border.width: root.tabbedTo ? 2 : 0
-        border.color: Appearance.colors.colSecondary
+        Loader {
+            anchors.fill: parent
+            active: root.glassTile
+            sourceComponent: GlassTile {
+                radius: root.radius
+                tappable: false
+                interactive: root.enabled
+                pressed: root.down
+                tint: root.glassTint
+                Behavior on tint {
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                }
+                Rectangle { // keyboard focus
+                    anchors.fill: parent
+                    visible: root.tabbedTo
+                    radius: root.radius
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Appearance.colors.colSecondary
+                }
+            }
+        }
     }
 
     contentItem: StyledText {

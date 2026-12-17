@@ -18,8 +18,12 @@ AbstractQuickPanel {
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
-    property real spacing: 6
-    property real padding: 6
+    // Liquid glass: every toggle is a glass tile of its own (GroupButton.glassTile), kept apart
+    // so the compositor gives each its own lens; no card behind them
+    readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
+    color: glassTiles ? "transparent" : Appearance.colors.colLayer1
+    property real spacing: glassTiles ? 10 : 6
+    property real padding: glassTiles ? 0 : 6
     readonly property real baseCellWidth: {
         // This is the wrong calculation, but it looks correct in reality???
         // (theoretically spacing should be multiplied by 1 column less)

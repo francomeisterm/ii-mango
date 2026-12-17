@@ -27,7 +27,10 @@ Scope {
         // own top margin, so its position on the output is known: screenshot and glass line up.
         readonly property bool liquidWanted: Appearance.liquidGlass && !root.hug && Appearance.barReserved !== null
         readonly property bool liquid: liquidWanted && glassArmed
-        readonly property bool opening: GlobalStates.sidebarRightOpen && (glassShot.done || !liquid)
+        // Glass tiles: no panel slab and no screenshot; each item is a live GlassTile that the
+        // compositor bends (mango blur_lens on the *Glass namespace, GlassTileRegion)
+        readonly property bool glassTiles: liquid
+        readonly property bool opening: GlobalStates.sidebarRightOpen && (glassTiles || glassShot.done || !liquid)
         // Clear of the bar by hand (exclusive zones are ignored, see syncExclusion)
         readonly property var keepClear: liquid ? Appearance.barReserved : ({ top: 0, bottom: 0, left: 0, right: 0 })
         readonly property real outX: screen.width - keepClear.right - width
@@ -35,7 +38,7 @@ Scope {
         Connections {
             target: GlobalStates
             function onSidebarRightOpenChanged() {
-                if (!panelWindow.liquid)
+                if (!panelWindow.liquid || panelWindow.glassTiles)
                     return;
                 if (GlobalStates.sidebarRightOpen) {
                     if (!panelWindow.visible) // reopened mid-slide: our pixels are on screen, keep the old shot
@@ -104,9 +107,14 @@ Scope {
         implicitWidth: sidebarWidth
         WlrLayershell.namespace: glassNamespace ? "quickshell:sidebarRightGlass" : "quickshell:sidebarRight"
         // Scroll: blur behind the background (see BlurRegion)
-        BackgroundEffect.blurRegion: BlurRegion {
+        BackgroundEffect.blurRegion: glassTiles ? tileRegion : panelRegion
+        property Region panelRegion: BlurRegion {
             target: panelWindow.liquid ? null : sidebarContentLoader
             radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+        }
+        property Region tileRegion: GlassTileRegion {
+            window: panelWindow
+            active: panelWindow.glassTiles
         }
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
@@ -146,7 +154,7 @@ Scope {
 
         LiquidGlass {
             id: sidebarGlass
-            visible: panelWindow.liquid && glassShot.hasContent
+            visible: panelWindow.liquid && !panelWindow.glassTiles && glassShot.hasContent
             x: sidebarContentLoader.x
             y: sidebarContentLoader.y
             width: sidebarContentLoader.width
@@ -190,7 +198,8 @@ Scope {
             }
 
             sourceComponent: SidebarRightContent {
-                liquidGlass: sidebarGlass.visible
+                liquidGlass: sidebarGlass.visible || panelWindow.glassTiles
+                glassTiles: panelWindow.glassTiles
             }
         }
 

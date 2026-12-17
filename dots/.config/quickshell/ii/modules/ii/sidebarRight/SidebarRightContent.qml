@@ -52,6 +52,8 @@ Item {
     // Set by SidebarRight.qml while a LiquidGlass is drawn behind this panel: no own fill,
     // outline, rim or shadow then
     property bool liquidGlass: false
+    // Glass tiles (SidebarRight.qml): no panel slab, each section floats as its own tile
+    property bool glassTiles: false
     StyledRectangularShadow {
         target: sidebarRightBackground
         visible: !root.hug && !root.liquidGlass
@@ -77,12 +79,20 @@ Item {
             rimRight: !root.hug
         }
 
+        // Prototype: the sections that aren't tiles yet each sit on one passive glass tile
+        SectionGlass { target: headerRow }
+        SectionGlass { target: slidersLoader }
+        SectionGlass { target: centerGroup }
+        SectionGlass { target: bottomGroup }
+
         ColumnLayout {
+            id: sectionColumn
             anchors.fill: parent
             anchors.margins: sidebarPadding
             spacing: sidebarPadding
 
             SystemButtonRow {
+                id: headerRow
                 Layout.fillHeight: false
                 Layout.fillWidth: true
                 // Layout.margins: 10
@@ -116,12 +126,14 @@ Item {
             }
 
             CenterWidgetGroup {
+                id: centerGroup
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: true
                 Layout.fillWidth: true
             }
 
             BottomWidgetGroup {
+                id: bottomGroup
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: false
                 Layout.fillWidth: true
@@ -176,6 +188,17 @@ Item {
         shownPropertyString: "showVpnDialog"
         dialog: VpnDialog {}
         onShownChanged: if (shown) Vpn.refresh()
+    }
+
+    component SectionGlass: GlassTile {
+        required property Item target
+        visible: root.glassTiles && target.visible && target.height > 0
+        interactive: false
+        radius: 26
+        x: sectionColumn.x + target.x
+        y: sectionColumn.y + target.y
+        width: target.width
+        height: target.height
     }
 
     component ToggleDialog: Loader {
