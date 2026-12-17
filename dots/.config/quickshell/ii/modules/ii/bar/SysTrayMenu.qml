@@ -20,8 +20,10 @@ PopupWindow {
     color: "transparent"
     property real padding: Appearance.sizes.elevationMargin
     // Caelestia-style: hangs from the bar with no gap, square top joined to the bar by concave
-    // corners, rounded bottom. Only for a horizontal bar at the top.
+    // corners, rounded bottom. Only for a horizontal hug bar at the top: under a floating bar
+    // the menu floats too.
     readonly property bool hug: Config.options.tray.hugMenu && !Config.options.bar.vertical && !Config.options.bar.bottom
+        && Config.options.bar.cornerStyle === 0
     readonly property real hugRadius: Appearance.rounding.windowRounding
     readonly property real padX: hug ? hugRadius : padding
     readonly property real padTop: hug ? 0 : padding
@@ -62,7 +64,7 @@ PopupWindow {
                 stackView.pop();
         }
 
-        StyledRectangularShadow {
+        GlassShadow {
             target: popupBackground
             opacity: popupBackground.opacity
             visible: !root.hug
