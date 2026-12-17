@@ -255,6 +255,9 @@ Scope { // Scope
                 bezel: Appearance.liquidGlassBezel
                 refraction: debug ? 0 : 48
                 legibility: debug ? 0 : Appearance.liquidGlassLegibility
+                textSource: debug ? null : sidebarLeftBackground
+                openClear: Appearance.liquidGlassOpenClear
+                haloRadius: Appearance.liquidGlassHalo
                 edgeClear: debug ? 0 : Appearance.liquidGlassEdgeClear
                 edgeRange: Appearance.liquidGlassEdgeRange
                 dispersion: debug ? 0 : 0.08

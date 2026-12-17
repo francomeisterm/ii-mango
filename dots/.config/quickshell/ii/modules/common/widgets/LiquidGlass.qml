@@ -32,8 +32,27 @@ Item {
     // How far the rim's brightness may stray from the tint's where edgeClear applies: tames a
     // white window seen through the bevel of dark glass while keeping its colour
     property real edgeRange: 0.6
+    // The content drawn on this glass, covering exactly the glass's rect (e.g. the panel's
+    // content). With it the glass is clearer away from text and icons (openClear: how much of
+    // legibility, tint and blur goes there) and keeps them in full in a haloRadius px halo
+    // around the text, so the panel reads like clear glass without losing contrast
+    property Item textSource: null
+    property real openClear: 0
+    property real haloRadius: 6
 
     default property alias content: inner.data
+
+    ShaderEffectSource {
+        id: textTexture
+        sourceItem: root.textSource
+        hideSource: false
+        live: true
+        mipmap: true
+        smooth: true
+        visible: false
+        width: 1
+        height: 1
+    }
 
     ShaderEffect {
         readonly property real pad: 16
@@ -61,6 +80,10 @@ Item {
         property real legibility: root.legibility
         property real edgeClear: root.edgeClear
         property real edgeRange: root.edgeRange
+        property var textSource: root.textSource ? textTexture : root.backdrop.texture
+        property real openClear: root.openClear
+        property real haloRadius: root.haloRadius
+        property real hasText: root.textSource ? 1 : 0
     }
 
     Item {

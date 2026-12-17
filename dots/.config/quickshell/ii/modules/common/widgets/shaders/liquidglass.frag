@@ -27,9 +27,13 @@ layout(std140, binding = 0) uniform buf {
     float legibility;  // 0..1: pulls brightness toward the tint's, keeps the backdrop's colour
     float edgeClear;   // 0..1: how much of tint, legibility and blur is removed at the curved edge
     float edgeRange;   // brightness range kept at the rim: 0.35 = calm, 0.6 = default, 10 = unlimited
+    float openClear;   // 0..1: how much of tint, legibility and blur is removed away from text
+    float haloRadius;  // px around text and icons that keep the full legibility, tint and blur
+    float hasText;     // 1 when textSource holds the glass's content (same rect as the glass)
 };
 
 layout(binding = 1) uniform sampler2D source;
+layout(binding = 2) uniform sampler2D textSource;  // the content drawn on the glass, mipmapped
 
 const int TAPS = 20;
 
@@ -44,6 +48,20 @@ float noise(vec2 p) {
 
 vec3 tap(vec2 p, float lod) {
     return textureLod(source, clamp((p + srcOffset) / srcSize, 0.001, 0.999), lod).rgb;
+}
+
+// How much text or an icon is near p (glass px), 0..1. Ink is what differs from the surface colour
+// `ys` (luma): text and icons count, the faint fills of cards and pills (close to the surface) don't.
+float textNear(vec2 p, vec2 size, float ys) {
+    const vec3 W = vec3(0.2126, 0.7152, 0.0722);
+    float lod = 2.0;
+    float h = 0.0;
+    for (int i = 0; i < 9; ++i) {
+        vec2 o = i == 0 ? vec2(0.0) : vec2(cos(float(i) * 0.785398), sin(float(i) * 0.785398)) * haloRadius;
+        vec4 c = textureLod(textSource, (p + o) / size, lod);     // premultiplied
+        h = max(h, abs(dot(c.rgb, W) - ys * c.a));
+    }
+    return smoothstep(0.03, 0.12, h);
 }
 
 void main() {
@@ -76,9 +94,15 @@ void main() {
     vec3 ray = refract(vec3(0.0, 0.0, -1.0), n, 1.0 / 1.5);
     vec2 bend = ray.xy / max(-ray.z, 0.2) * refraction;
 
+    // Away from text the glass is clearer (openClear): text keeps the full legibility, tint and
+    // blur in a halo around it, like the vibrancy behind macOS text
+    vec3 surf = tint.rgb / max(tint.a, 1e-3);
+    float ysurf = dot(surf, vec3(0.2126, 0.7152, 0.0722));
+    float open = hasText > 0.5 ? openClear * (1.0 - textNear(p + hs, size, ysurf)) : 0.0;
+
     // golden-angle blur on pre-filtered mips, rotated per pixel so no ghost copies show up
     float rot = noise(gl_FragCoord.xy) * 6.2831853;
-    float blurR = max(blurPx * mix(1.0, 0.5 * (1.0 - edgeClear * 0.6), u), 0.01);
+    float blurR = max(blurPx * mix(1.0, 0.5 * (1.0 - edgeClear * 0.6), u) * (1.0 - 0.6 * open), 0.01);
     float lod = clamp(log2(max(blurR * texScale * 0.6, 1.0)), 0.0, 6.0);
     vec3 col = vec3(0.0);
     float sum = 0.0;
@@ -98,18 +122,18 @@ void main() {
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(luma), col, saturation);
     float edge = edgeClear * smoothstep(0.15, 0.95, u);             // 0 in the middle, edgeClear at the rim
-    vec3 surf = tint.rgb / max(tint.a, 1e-3);
-    if (legibility > 0.0 || edgeClear > 0.0) {
+    float leg = legibility * (1.0 - open);
+    if (leg > 0.0 || edgeClear > 0.0) {
         const vec3 W = vec3(0.2126, 0.7152, 0.0722);
         float y = dot(col, W), ys = dot(surf, W);
         float d = y - ys;
         float soft = ys + d * edgeRange / (edgeRange + abs(d));     // rim: near-surface tones stay, extremes are tamed
-        float y2 = mix(mix(y, ys, legibility), soft, edge);
-        vec3 chroma = (col - y) * mix(1.0, 0.35, legibility * (1.0 - edge));
+        float y2 = mix(mix(y, ys, leg), soft, edge);
+        vec3 chroma = (col - y) * mix(1.0, 0.35, leg * (1.0 - edge));
         vec3 lim = mix(y2 / max(-chroma, vec3(1e-5)), (1.0 - y2) / max(chroma, vec3(1e-5)), step(0.0, chroma));
         col = y2 + chroma * clamp(min(lim.r, min(lim.g, lim.b)), 0.0, 1.0);   // exact gamut limit, y2 holds
     }
-    float ta = tint.a * (1.0 - edge);
+    float ta = tint.a * (1.0 - edge) * (1.0 - open);
     col = col * (1.0 - ta) + surf * ta;
 
     // light from the top-left, weaker bounce on the opposite edge

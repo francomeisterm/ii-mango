@@ -51,6 +51,11 @@ Singleton {
     readonly property real liquidGlassEdgeRange: 0.6
     readonly property int liquidGlassBezel: 18
     readonly property int liquidGlassTextInset: 16
+    // Away from text and icons the panels are clearer glass: this much of the legibility, tint
+    // and blur is taken off there, while a liquidGlassHalo px halo around the text keeps them
+    // (LiquidGlass.textSource), so the contrast below still holds where it is read
+    readonly property real liquidGlassOpenClear: 0.8
+    readonly property int liquidGlassHalo: 6
     // Dim text on liquid glass (subtitles, placeholders, weekday labels): the dimmest mix of
     // text and surface colour that still gives 5:1 (4.5:1 plus a margin) against the worst
     // backdrop the glass can show: white behind light text, black behind dark text, through
