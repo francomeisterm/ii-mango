@@ -86,8 +86,8 @@ Singleton {
         return Qt.rgba(b.r * (1 - f.a) + f.r * f.a, b.g * (1 - f.a) + f.g * f.a, b.b * (1 - f.a) + f.b * f.a, 1);
     }
     // Contrast the dim text keeps over that worst backdrop: 4.5:1 plus a margin for what the model
-    // leaves out (the light-theme grey measured ~4/255 darker than this predicts)
-    readonly property real glassSubtextContrast: 4.7
+    // leaves out (live HDR captures read the light bar's small labels ~0.5 lower: 4.7 gave 4.22)
+    readonly property real glassSubtextContrast: 5.2
     // An accent (toggled, selected) glass tile: the accent as see-through as it can be while the
     // text on it (onAccent) keeps glassAccentContrast over the worst backdrop showing through:
     // the brightest the lens gives behind light text, the darkest behind dark text
