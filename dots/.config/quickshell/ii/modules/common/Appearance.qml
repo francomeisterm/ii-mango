@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.modules.common.functions
 pragma Singleton
 pragma ComponentBehavior: Bound
@@ -38,7 +39,22 @@ Singleton {
     // (layer 1) are only a faint wash, and the items on them (layer 2) are light glass pills.
     // Liquid glass: the floating panels refract what is behind them in a shader (LiquidGlass.qml)
     readonly property bool liquidGlass: (Config?.options.appearance.transparency.enable ?? false)
-        && (Config?.options.appearance.transparency.liquidGlass ?? false)
+        && (Config?.options.appearance.transparency.liquidGlass ?? false) && glassLensAvailable
+    // Glass needs the blur_lens layer rule (furansi's mango fork): without it the tiles are only a
+    // light tint over plain blur and text over bright windows is unreadable, so glass mode turns
+    // itself off (normal transparency) on plain mango, Hyprland or anything else. Probed once: the
+    // running mango binary carries the option name only if it has the lens.
+    property bool glassLensAvailable: false
+    Process {
+        id: lensProbe
+        running: true
+        command: ["sh", "-c", 'p="${MANGO_INSTANCE_SIGNATURE##*/mango-}"; p="${p%.sock}"; case "$p" in ""|*[!0-9]*) exit 1 ;; esac; grep -aqm1 blur_lens_legibility "/proc/$p/exe"']
+        onExited: (exitCode, exitStatus) => {
+            root.glassLensAvailable = exitCode === 0;
+            if (exitCode !== 0 && (Config?.options.appearance.transparency.liquidGlass ?? false))
+                console.info("[Appearance] liquid glass needs mango with blur_lens; using normal transparency");
+        }
+    }
     readonly property bool liquidGlassDebug: Config?.options.appearance.transparency.liquidGlassDebug ?? false
     // Panels full of text: a light theme-surface tint, with the shader's legibility pulling the
     // backdrop's brightness towards it (colour kept) so text reads over any window, and the
