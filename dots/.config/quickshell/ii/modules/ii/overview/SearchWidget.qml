@@ -21,6 +21,15 @@ Item { // Wrapper
 
     property string searchingText: LauncherSearch.query
     property bool showResults: searchingText != ""
+    // Overview open/close progress (0..1). Liquid glass: the lens can't fade with opacity, so the pill
+    // stays a full glass tile, slides in from above and only its content fades
+    property real enterProgress: 1
+    readonly property bool glassEnter: Appearance.liquidGlass
+    // The tile (and its lens, see Overview's blur region) is there above this progress, so the
+    // closing pill doesn't linger empty; the content fades over the rest
+    readonly property real glassShowAt: 0.3
+    readonly property bool glassShown: !glassEnter || enterProgress > glassShowAt
+    readonly property real glassContentOpacity: Math.max(0, (enterProgress - glassShowAt) / (1 - glassShowAt))
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
 
@@ -99,6 +108,7 @@ Item { // Wrapper
 
     GlassShadow {
         target: searchWidgetContent
+        opacity: root.glassShown ? 1 : 0
     }
     property alias blurTarget: searchWidgetContent // Scroll: for the overview's blur region
     Rectangle { // Background
@@ -106,9 +116,10 @@ Item { // Wrapper
         anchors {
             top: parent.top
             horizontalCenter: parent.horizontalCenter
-            topMargin: Appearance.sizes.elevationMargin
+            topMargin: Appearance.sizes.elevationMargin - (root.glassEnter ? (1 - root.enterProgress) * 16 : 0)
         }
         clip: true
+        opacity: root.glassShown ? 1 : 0 // not `visible`: the search field takes focus right at open
         implicitWidth: columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
         radius: searchBar.height / 2 + searchBar.verticalPadding
@@ -133,6 +144,7 @@ Item { // Wrapper
                 horizontalCenter: parent.horizontalCenter
             }
             spacing: 0
+            opacity: root.glassEnter ? root.glassContentOpacity : 1
 
             // clip: true
             layer.enabled: true

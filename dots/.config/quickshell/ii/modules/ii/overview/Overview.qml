@@ -61,9 +61,12 @@ Scope {
 
         WlrLayershell.namespace: "quickshell:overview"
         // Scroll: blur behind the search box and the workspace overview (see BlurRegion)
-        // Only once the zoom has settled: regions follow item geometry, not the zoom transform
+        // The workspace grid only once the zoom has settled: regions follow item geometry, not the
+        // zoom transform. The search box isn't transformed; in liquid glass its lens is on for the
+        // whole open/close (it slides, see SearchWidget), else the fading pill shows unblurred
         BackgroundEffect.blurRegion: BlurRegion {
-            active: GlobalStates.overviewOpen && panelWindow.zoomProgress >= 1
+            active: Appearance.liquidGlass ? searchWidget.glassShown && panelWindow.zoomProgress > 0
+                : GlobalStates.overviewOpen && panelWindow.zoomProgress >= 1
             target: searchWidget.blurTarget
             BlurRegion {
                 active: GlobalStates.overviewOpen && panelWindow.zoomProgress >= 1 && overviewLoader.visible
@@ -137,7 +140,8 @@ Scope {
             SearchWidget {
                 id: searchWidget
                 anchors.horizontalCenter: parent.horizontalCenter
-                opacity: panelWindow.zoomProgress
+                opacity: Appearance.liquidGlass ? 1 : panelWindow.zoomProgress
+                enterProgress: panelWindow.zoomProgress
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText
                 }
