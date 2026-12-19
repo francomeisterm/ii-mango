@@ -39,7 +39,7 @@ Singleton {
     // tiles (GlassTile.qml) that mango's blur_lens bends and lights live; no panel slab.
     readonly property bool liquidGlass: (Config?.options.appearance.transparency.enable ?? false)
         && (Config?.options.appearance.transparency.liquidGlass ?? false) && glassLensAvailable
-    // Glass needs the blur_lens layer rule (furansi's mango fork): without it the tiles are only a
+    // Glass needs the blur_lens layer rule (the hdr-effects mango fork): without it the tiles are only a
     // light tint over plain blur and text over bright windows is unreadable, so glass mode turns
     // itself off (normal transparency) on plain mango, Hyprland or anything else. Probed once: the
     // running mango binary carries the option name only if it has the lens.
