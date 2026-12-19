@@ -32,54 +32,12 @@ Item { // Bar content region
 
     // Background shadow
     Loader {
-        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow && !barGlass.visible && !root.glassTiles
+        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow && !root.glassTiles
         anchors.fill: barBackground
         sourceComponent: StyledRectangularShadow {
             anchors.fill: undefined // The loader's anchors act on this, and this should not have any anchor
             target: barBackground
         }
-    }
-    // Liquid glass on the floating bar: it refracts the wallpaper as ii's Background draws it
-    // (nothing else is ever behind the bar), so no capture is needed. Top bar only: that
-    // window starts at the output's corner, which is what screenX/screenY below assume.
-    readonly property bool liquid: Appearance.liquidGlass && Config.options.bar.showBackground
-        && Config.options.bar.cornerStyle === 1 && !Config.options.bar.bottom && glassWallpaper.exact
-    GlassWallpaper {
-        id: glassWallpaper
-        screen: root.screen ?? { width: 1, height: 1 }
-        texScale: root.QsWindow.window?.devicePixelRatio ?? 1
-    }
-    LiquidGlass {
-        id: barGlass
-        visible: root.liquid && glassWallpaper.ready && !root.glassTiles
-        x: barBackground.x
-        y: barBackground.y
-        width: barBackground.width
-        height: barBackground.height
-        radius: barBackground.radius
-        bezel: 9
-        refraction: Appearance.liquidGlassDebug ? 0 : 22
-        legibility: Appearance.liquidGlassDebug ? 0 : Appearance.liquidGlassLegibility
-        edgeClear: Appearance.liquidGlassDebug ? 0 : Appearance.liquidGlassEdgeClear
-        edgeRange: Appearance.liquidGlassEdgeRange
-        dispersion: Appearance.liquidGlassDebug ? 0 : 0.08
-        blur: Appearance.liquidGlassDebug ? 0 : 3
-        rim: Appearance.liquidGlassDebug ? 0 : 0.75
-        shadow: 0.8
-        // The bar window spans the top of the output from its corner
-        TransformWatcher {
-            id: barGlassWatcher
-            a: root.QsWindow.window?.contentItem ?? null
-            b: barGlass
-        }
-        readonly property point posInWindow: {
-            barGlassWatcher.transform;
-            return root.QsWindow.window?.itemPosition(barGlass) ?? Qt.point(0, 0);
-        }
-        screenX: posInWindow.x
-        screenY: posInWindow.y
-        backdrop: glassWallpaper.backdrop
-        tint: Appearance.liquidGlassDebug ? "transparent" : Appearance.liquidGlassPanelTint
     }
     // Background
     Rectangle {
@@ -91,16 +49,16 @@ Item { // Bar content region
         // The bar's text is small and sits on whatever the wallpaper is, so its glass is thicker
         // than the panels': at most 35% see-through
         readonly property color glassTint: ColorUtils.transparentize(Appearance.colors.colLayer0Base, Math.min(Appearance.backgroundTransparency, 0.35))
-        color: Config.options.bar.showBackground && !barGlass.visible && !root.glassTiles ? glassTint : "transparent"
+        color: Config.options.bar.showBackground && !root.glassTiles ? glassTint : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
-        border.width: Config.options.bar.cornerStyle === 1 && !barGlass.visible && !root.glassTiles ? 1 : 0
+        border.width: Config.options.bar.cornerStyle === 1 && !root.glassTiles ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
 
         GlassRim { // Rect bar: rim only on the edge facing the screen content. Not on the hug bar,
             // where a line along its bottom would stop short at the concave corners
             anchors.fill: parent
             radius: barBackground.radius
-            active: Config.options.bar.showBackground && Config.options.bar.cornerStyle !== 0 && !barGlass.visible && !root.glassTiles
+            active: Config.options.bar.showBackground && Config.options.bar.cornerStyle !== 0 && !root.glassTiles
             readonly property bool floating: Config.options.bar.cornerStyle === 1
             rimTop: floating || Config.options.bar.bottom
             rimBottom: floating || !Config.options.bar.bottom

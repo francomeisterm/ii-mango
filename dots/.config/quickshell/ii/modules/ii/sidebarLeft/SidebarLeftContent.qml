@@ -11,14 +11,12 @@ import Quickshell
 Item {
     id: root
     required property var scopeRoot
-    // On liquid glass (set by SidebarLeft.qml), text stays off the clear bevel at the edge
-    property bool liquidGlass: false
     property int sidebarPadding: 10
     // Glass tiles (read off the window it sits in: the docked sidebar, not the detached window):
     // no slab; the tab bar and one content card shared by the pages are tiles here, the pages
     // add their own (status, suggestions, input) while current
     readonly property bool glassTiles: root.QsWindow.window?.glassTiles ?? false
-    readonly property int edgePadding: glassTiles ? 0 : liquidGlass ? Appearance.liquidGlassTextInset : sidebarPadding
+    readonly property int edgePadding: glassTiles ? 0 : sidebarPadding
     anchors.fill: parent
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable

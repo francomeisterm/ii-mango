@@ -137,6 +137,8 @@ hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur_popups = true})
 hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur = true})
 hl.layer_rule({ match = { namespace = "quickshell:.*" }, ignore_alpha = 0.79})
 hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = false})
+-- ii liquid glass (LIQUID_GLASS.md) needs mango's blur_lens and turns itself off here, so the
+-- *Glass namespaces (quickshell:barGlass, quickshell:sidebarLeftGlass, ...) never appear on Hyprland.
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:actionCenter" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:cheatsheet" }, animation = "slide bottom"})

@@ -85,7 +85,7 @@ Scope {
                 // this with a layerrule; Scroll only blurs what the client asks for.
                 // Hug style: the bar plus its two concave corners (square minus a circle).
                 BackgroundEffect.blurRegion: barRoot.glassTiles ? barTileRegion
-                    : bar.showBarBackground && !barContent.liquid ? barBlurRegion : null
+                    : bar.showBarBackground ? barBlurRegion : null
                 property Region barTileRegion: GlassTileRegion { window: barRoot }
                 Region {
                     id: barBlurRegion

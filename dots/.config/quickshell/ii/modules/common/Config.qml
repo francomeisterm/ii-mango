@@ -123,8 +123,7 @@ Singleton {
                     property real contentTransparency: 0.57
                     property bool glassRim: true // light rim + sheen on translucent panels (GlassRim.qml)
                     property bool flatCards: false // one sheet of glass: cards inside panels go nearly clear, items sit on the glass
-                    property bool liquidGlass: false // refract what is behind the sidebars in a shader (LiquidGlass.qml)
-                    property bool liquidGlassDebug: false // no refraction, blur, rim or tint: the glass must match the screen (alignment test)
+                    property bool liquidGlass: false // glass tiles on the bar, sidebars and session screen (LIQUID_GLASS.md; needs mango's blur_lens)
                 }
                 property JsonObject wallpaperTheming: JsonObject {
                     property bool enableAppsAndShell: true

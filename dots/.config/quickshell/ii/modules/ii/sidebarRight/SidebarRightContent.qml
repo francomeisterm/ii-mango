@@ -49,8 +49,7 @@ Item {
     implicitWidth: sidebarRightBackground.implicitWidth
 
     readonly property bool hug: Config.options.sidebar.hug
-    // Set by SidebarRight.qml while a LiquidGlass is drawn behind this panel: no own fill,
-    // outline, rim or shadow then
+    // Set by SidebarRight.qml in glass mode: no own fill, outline, rim or shadow then
     property bool liquidGlass: false
     // Glass tiles (SidebarRight.qml): no panel slab, each section floats as its own tile
     property bool glassTiles: false

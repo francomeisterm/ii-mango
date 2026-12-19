@@ -35,9 +35,8 @@ Singleton {
     property real autoContentTransparency: 0.9
     property real backgroundTransparency: Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
     property real contentTransparency: Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
-    // Liquid glass: one sheet of glass per panel, like macOS Tahoe. The cards inside a panel
-    // (layer 1) are only a faint wash, and the items on them (layer 2) are light glass pills.
-    // Liquid glass: the floating panels refract what is behind them in a shader (LiquidGlass.qml)
+    // Liquid glass (LIQUID_GLASS.md): the bar, sidebars and session screen are separate glass
+    // tiles (GlassTile.qml) that mango's blur_lens bends and lights live; no panel slab.
     readonly property bool liquidGlass: (Config?.options.appearance.transparency.enable ?? false)
         && (Config?.options.appearance.transparency.liquidGlass ?? false) && glassLensAvailable
     // Glass needs the blur_lens layer rule (furansi's mango fork): without it the tiles are only a
@@ -55,17 +54,12 @@ Singleton {
                 console.info("[Appearance] liquid glass needs mango with blur_lens; using normal transparency");
         }
     }
-    readonly property bool liquidGlassDebug: Config?.options.appearance.transparency.liquidGlassDebug ?? false
-    // Panels full of text: a light theme-surface tint, with the shader's legibility pulling the
-    // backdrop's brightness towards it (colour kept) so text reads over any window, and the
-    // bevel left as clear glass (edgeClear, its brightness tamed by edgeRange). Text keeps
-    // liquidGlassTextInset px from the edge, where legibility is at full strength.
+    // A conservative extra backdrop for the dim-text solver below (a 25% theme tint at 0.70
+    // legibility over white/black: the earlier full-panel glass). Kept so the solved dim colours
+    // (and the contrast measured with them) don't change; text keeps liquidGlassTextInset px
+    // from a panel's edge.
     readonly property real liquidGlassTintAlpha: 0.25
-    readonly property color liquidGlassPanelTint: ColorUtils.transparentize(colors.colLayer0Base, 1 - liquidGlassTintAlpha)
     readonly property real liquidGlassLegibility: 0.70
-    readonly property real liquidGlassEdgeClear: 0.85
-    readonly property real liquidGlassEdgeRange: 0.6
-    readonly property int liquidGlassBezel: 18
     readonly property int liquidGlassTextInset: 16
     // Glass tiles (GlassTile.qml over mango's blur_lens, kept in step by services/GlassLens.qml).
     // The one place for the values the compositor gets and the tiles draw with, and for the
@@ -130,10 +124,9 @@ Singleton {
     readonly property int glassTileTextInset: 20
 
     // Dim text on liquid glass (subtitles, placeholders, weekday labels): the dimmest mix of
-    // text and surface colour that still gives glassSubtextContrast against the worst backdrop
-    // of both glass kinds in use: the glass tiles above, and the screenshot glass (bar, left
-    // sidebar: white behind light text, black behind dark text, through the legibility and
-    // tint above, liquidglass.frag)
+    // text and surface colour that still gives glassSubtextContrast against the worst backdrop:
+    // the glass tiles above, the inner wash on them, and the conservative extra backdrop above
+    // (white behind light text, black behind dark text)
     function relativeLuminance(c) {
         const f = x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
         return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);

@@ -1,15 +1,19 @@
 # Liquid glass (macOS Tahoe style) on mango
 
-Optional, off by default. The ii sidebars and the floating top bar can be drawn as
-liquid glass: a shader (`modules/common/widgets/shaders/liquidglass.frag`) bends
-what is behind them through a curved bevel, blurs it, pulls its brightness towards
-the theme so text stays readable, and lights the rim. The OSD and notifications get
-mango's compositor lens (`blur_lens`) instead, which follows them live.
+Optional, off by default. The floating top bar, both sidebars, the session screen
+and the overview search are drawn as separate pieces of glass ("tiles"), with no
+panel slab behind them. The compositor does the glass: mango's `blur_lens` blurs
+what is live behind each tile, bends it at the tile's rounded edge, lights the
+bevel and pulls the backdrop's brightness towards the theme so text stays readable.
+The OSD and notification popups get the same lens.
 
-> [!NOTE]
-> Tested only with the [`hdr-effects` mango](README.md#1-mango), on one 1920x1080
-> HDR monitor. `blur_lens` exists only in that build: on any other mango the lens
-> lines in `dots/.config/mango` are reported as unknown options.
+> [!IMPORTANT]
+> `blur_lens` exists only in the [`hdr-effects` mango](README.md#1-mango) (the
+> `glass-legibility` patch). ii checks the running mango binary once at start; on
+> any other mango, on Hyprland or on another compositor, liquid glass turns itself
+> off and ii uses its normal transparency. Without the lens the tiles are only a
+> light tint over plain blur, and dark-theme text over bright windows can't be read.
+> Tested on one 1920x1080 HDR monitor.
 
 ## Turning it on and off
 
@@ -18,85 +22,112 @@ mango's compositor lens (`blur_lens`) instead, which follows them live.
 | key | effect |
 |---|---|
 | `enable` | ii transparency; liquid glass needs it on |
-| `liquidGlass` | `true` = shader glass on the sidebars and bar; `false` (default) = the normal blur. No restart needed |
-| `liquidGlassDebug` | refraction, blur, rim, tint, legibility and edgeClear all 0: the glass must then match the screen exactly (for alignment tests) |
+| `liquidGlass` | `true` = glass tiles; `false` (default) = the normal look. No restart needed |
 
-The sidebars use the normal look when `sidebar.hug` is on, when the left sidebar
-is pinned, or when the bar auto-hides. Bar glass needs a floating
-(`bar.cornerStyle: 1`) top bar.
+The sidebars use the normal look when `sidebar.hug` is on; the detached left
+sidebar is a normal window with its plain fill. Bar glass needs the floating bar
+(`bar.cornerStyle: 1`) with its background on.
 
-## Where the picture comes from
+## Tiles
 
-- Sidebars: `GlassScreenshot.qml`. One ScreencopyView shot of the whole output,
-  taken on every open while the window is still unmapped; the panel opens once
-  the shot is there (or after 250 ms, with the normal fill). Never `live`: the
-  glass would capture itself. The capture ends when the sidebar unmaps or its
-  screen goes away.
-- Bar: `GlassWallpaper.qml`. The wallpaper, laid out like ii's Background
-  (cover, × `background.parallax.workspaceZoom`, centred). Off when workspace or
-  sidebar parallax is on, because the bar can't follow the shift.
+- `modules/common/widgets/GlassTile.qml`: one tile. Its shader
+  (`shaders/glasstile.frag`) draws only what sits on top of the lens: the theme
+  tint, a rim light, a glint that follows the pointer and a dark hairline. It never
+  samples the backdrop, so nothing is captured.
+- `services/GlassTiles.qml`: every visible tile registers its body here, per window.
+- `modules/common/widgets/GlassTileRegion.qml`: one BlurRegion per tile of a
+  window. A window's blur region is its tiles, and mango gives each region box its
+  own lens, so each tile is a separate piece of glass. The lens takes at most 32
+  boxes per surface, so long lists (chat messages, notifications) stay flat inside
+  one card instead of a tile each.
+- A window in glass mode uses its own layer namespace, which the lens rule
+  matches: `quickshell:barGlass`, `quickshell:sidebarLeftGlass`,
+  `quickshell:sidebarRightGlass`, `quickshell:sessionGlass`. Quickshell can't
+  rename a mapped layer surface, so the sidebars switch namespace while hidden
+  and the bar recreates its window when glass is turned on or off.
 
-The panels ignore exclusive zones (`ExclusionMode.Ignore`) and keep clear of the
-bar with their own margins (`Appearance.barReserved`, from the same
-`Appearance.barExclusiveZone` the bars reserve), so their place on the output is
-known and the glass lines up. Setting a PanelWindow's `exclusiveZone` resets its
-`exclusionMode` to Normal, so the sidebars set the zone first and the mode after
-it, in `syncExclusion()`.
+Per surface:
 
-## Presets (Appearance.qml)
+- Bar: tiles for the left group, each centre group and the right group (tray and
+  indicators); 36 px high, pill radius, no separators.
+- Right sidebar: header, quick toggles, each card; the notification list is one
+  card.
+- Left sidebar: the tab switcher, the status pill, one content card shared by
+  all pages (it sits outside the swipe view, so only the content moves), the
+  suggestions and the input box. The card shrinks to the empty-state icon and
+  text, and animates its real size. Pinned keeps its exclusive zone. Message
+  bubbles get a more solid fill, solved for long text (below).
+- Session screen: one tile per button and the title.
 
-| | sidebars | bar |
+## mango options
+
+`dots/.config/mango/look.conf`:
+
+| option | value | meaning |
 |---|---|---|
-| tint | theme surface (`colLayer0Base`) at 25% | same |
-| legibility | 0.70 | 0.70 |
-| edgeClear / edgeRange | 0.85 / 0.6 | 0.85 / 0.6 |
-| blur | 12 | 3 |
-| bezel / refraction | 18 / 48 | 9 / 22 |
-| text inset | 16 px (outer margins) | n/a |
+| `blur_lens_strength` | 46 | px the backdrop is bent at the edge |
+| `blur_lens_width` | 22 | px the bevel reaches in |
+| `blur_lens_chroma` | 0.12 | red/blue split in the bevel |
+| `blur_lens_edge_light` | 0.25 | light in the bevel |
+| `blur_lens_magnify` | 0.02 | magnification |
+| `blur_lens_legibility` | 0.70 | how far the backdrop's brightness is pulled towards `blur_lens_luma` (0 = not at all) |
+| `blur_lens_luma` | 0.10 | the brightness it is pulled to |
+| `blur_lens_passes` | 2 | blur passes under the lens |
 
-In glass mode `colSubtext` (also the calendar's dim days and page placeholders)
-is the dimmest text/surface mix that keeps 5:1 against the worst backdrop.
-Measured over a white window and a colour-stripe wallpaper, dark and light: body
-text ≥ 6.9:1, dim text ≥ 4.9:1, glass offset from the screen ≤ 0.16 px.
+The blur itself is the normal mango blur (`blur_params_*`, radius 5, 3 passes,
+brightness 1.1).
 
-Tray: `tray.monochromeIcons` fills only icons drawn as a shape (≥ 30%
-transparent, low chroma) with the bar's text colour; `tray.colorIconIds` (id or
-title substring) keeps chosen items in colour.
-
-The shader uses techniques also found in MacShell's `liquidglass.frag`; see
-[`licenses/`](licenses/README.md).
-
-## mango rules
-
-In `dots/.config/mango/rules.conf`, after the animation rules:
+`dots/.config/mango/rules.conf`, after the animation rules:
 
 ```
 layer_rule=blur_lens:1,layer_name:^quickshell:(onScreenDisplay|notificationPopup)$
-layer_rule=no_blur:1,no_shadow:1,no_animation:1,layer_name:^quickshell:sidebar(Left|Right)Glass$
-layer_rule=no_blur:1,no_shadow:1,layer_name:^quickshell:bar$
+layer_rule=blur_lens:1,layer_name:^quickshell:(sidebarLeftGlass|sidebarRightGlass|sessionGlass|overview|barGlass)$
 ```
 
-In glass mode the sidebars use their own layer namespaces,
-`quickshell:sidebarLeftGlass` and `quickshell:sidebarRightGlass`: no compositor
-blur, shadow or slide there (a slide would move them after their shot). With
-`liquidGlass` off they keep `quickshell:sidebarLeft` / `quickshell:sidebarRight`
-and the usual slide, blur and shadow. The namespace changes only while a sidebar
-is hidden, so turning glass on takes effect the next time it opens; turning it
-off (or pinning the left sidebar) applies at once. The bar keeps
-`quickshell:bar`; with glass off its rule changes nothing visible: the bar still
-blurs through its blur region, and `layer_shadows=0` already leaves layers
-without a compositor shadow.
-`dots/.config/mango/look.conf` holds the lighter blur (radius 5, brightness 1.1)
-and the `blur_lens_*` values.
+## Theme sync (luma and legibility)
 
-ext-background-effect-v1 also comes from the `hdr-effects` mango (its wlroots).
-In glass mode the panels drop their blur region.
+The values in `look.conf` are the dark theme's, used from mango's start until the
+shell is up. `services/GlassLens.qml` sends the current theme's values with
+`setoption` whenever the theme changes or glass is turned on, and sends
+`blur_lens_legibility 0` when glass is off (the OSD and popups then keep the
+plain lens):
+
+| | dark | light |
+|---|---|---|
+| `blur_lens_legibility` | 0.70 | 0.62 |
+| `blur_lens_luma` | 0.10 | 0.97 |
+| tile tint | black 14% | white 16% |
+
+These and the readability targets live in `modules/common/Appearance.qml`:
+dim text 4.7:1 and accents 5.2:1 against the worst backdrop the lens can give
+(`glassTileWorstBackdrop`), long text (chat messages) 8.5:1 in that model, which
+reads as at least 7:1 on screen.
+
+### reload_config
+
+A mango config reload resets every `setoption` value to the config file, so in
+the light theme the lens would fall back to the dark values. GlassLens re-sends
+them after every save of `~/.config/mango/config.conf` or a file it sources
+(mango reloads on save). The `Super+Shift+C` bind
+runs `mmsg dispatch reload_config` and then `qs -c ii ipc call glassLens apply`.
+After a reload started some other way, run that IPC call yourself.
+
+IPC (`qs -c ii ipc call glassLens ...`): `apply`, `legibility <value|default>`,
+`passes <n>`.
 
 ## Reverting
 
 - Look only: set `liquidGlass` to `false`.
+- The tag `glass-before-cleanup` is the tile system together with the earlier
+  screenshot-based glass, before that was removed.
 - Everything: `git checkout ed5da0fa -- dots/.config/quickshell/ii dots/.config/mango`
-  restores the shell and the mango config from before the glass work
-  (`ed5da0fa`, "switchwall: give the generated video-restore script the hyprctl
-  shim"). Then copy the mango files to `~/.config/mango` and run
-  `mmsg dispatch reload_config`. Quickshell reloads the shell by itself.
+  restores the shell and the mango config from before the glass work. Then copy
+  the mango files to `~/.config/mango` and run `mmsg dispatch reload_config`.
+  Quickshell reloads the shell by itself.
+
+## Acknowledgment
+
+The first version of this glass refracted a screenshot in a shader that used
+techniques also found in MacShell's `liquidglass.frag`
+(https://github.com/0-ss/MacShell, MIT). That shader is gone and no code from it
+remains, so its licence copy was removed from `licenses/`.
