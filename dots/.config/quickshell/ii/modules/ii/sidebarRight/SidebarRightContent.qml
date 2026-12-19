@@ -128,9 +128,12 @@ Item {
                 id: centerGroup
                 Layout.alignment: Qt.AlignHCenter
                 // Glass tiles: the notifications tile is as tall as its content (just the status
-                // row when empty), up to the room there is; the space goes below it
+                // row when empty), up to the room there is; the space goes below it. It must fill
+                // (capped by maximumHeight): a non-filling item keeps its preferred height and a
+                // long list would push the calendar off the screen
                 compact: root.glassTiles
-                Layout.fillHeight: !root.glassTiles
+                Layout.fillHeight: true
+                Layout.maximumHeight: root.glassTiles ? contentHeight : Number.POSITIVE_INFINITY
                 Layout.preferredHeight: root.glassTiles ? contentHeight : -1
                 Layout.minimumHeight: root.glassTiles ? Math.min(contentHeight, minimumContentHeight) : 0
                 Layout.fillWidth: true

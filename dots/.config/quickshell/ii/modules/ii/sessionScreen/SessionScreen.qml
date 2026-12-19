@@ -120,6 +120,9 @@ Scope {
                 }
 
                 GridLayout {
+                    // Liquid glass: the title tile reaches 14 px below the text, so keep the same
+                    // 15 px gap to the buttons as between them
+                    Layout.topMargin: sessionRoot.glassTiles ? 14 : 0
                     columns: 4
                     columnSpacing: 15
                     rowSpacing: 15
