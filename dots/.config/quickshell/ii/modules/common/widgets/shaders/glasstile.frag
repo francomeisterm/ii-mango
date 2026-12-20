@@ -18,16 +18,28 @@ layout(std140, binding = 0) uniform buf {
     float hairline;   // dark outer line, keeps the edge visible on white
     float shadow;
 };
-float sd(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+// Rounded box with continuous corners (GlassShape.js, same as mango's lens): each corner is a
+// superellipse quadrant reaching e along the edges, exponent n (2 = circle). Lp distance, close to
+// the true distance near the edge.
+float sd(vec2 p, vec2 b, float e, float n) {
+    vec2 d = abs(p) - b + e;
+    vec2 m = max(d, 0.0);
+    float c = n <= 2.001 ? length(m) : pow(max(pow(m.x, n) + pow(m.y, n), 1e-20), 1.0 / n);
+    return c + min(max(d.x, d.y), 0.0) - e;
+}
 void main() {
     vec2 pos = qt_TexCoord0 * itemSize;
     vec2 hs = itemSize * 0.5 - pad;
     vec2 p = pos - itemSize * 0.5;
-    float r = min(radius, min(hs.x, hs.y));
-    float d = sd(p, hs, r);
+    float hm = min(hs.x, hs.y);
+    float rr = min(radius, hm);
+    float s = smoothstep(0.5, 1.0, rr / max(hm, 1e-3));
+    float r = min(rr * (1.5 - 0.5 * s), hm);   // corner extent
+    float n = 3.2 - 1.2 * s;                    // corner exponent
+    float d = sd(p, hs, r, n);
     float aa = max(fwidth(d), 1e-3);
     float cover = clamp(0.5 - d / aa, 0.0, 1.0);
-    vec2 g = vec2(sd(p + vec2(1, 0), hs, r) - sd(p - vec2(1, 0), hs, r), sd(p + vec2(0, 1), hs, r) - sd(p - vec2(0, 1), hs, r));
+    vec2 g = vec2(sd(p + vec2(1, 0), hs, r, n) - sd(p - vec2(1, 0), hs, r, n), sd(p + vec2(0, 1), hs, r, n) - sd(p - vec2(0, 1), hs, r, n));
     g = length(g) > 1e-4 ? normalize(g) : vec2(0.0);
     float inside = max(-d, 0.0);
 
@@ -47,7 +59,7 @@ void main() {
     c *= cover;
 
     float out_ = max(d, 0.0);
-    float sh = (hairline * exp(-out_ / 0.8) + shadow * 0.22 * exp(-max(sd(p - vec2(0, 3), hs, r), 0.0) / 6.0)) * (1.0 - cover);
+    float sh = (hairline * exp(-out_ / 0.8) + shadow * 0.22 * exp(-max(sd(p - vec2(0, 3), hs, r, n), 0.0) / 6.0)) * (1.0 - cover);
     sh *= 1.0 - smoothstep(pad * 0.6, pad, out_);
     fragColor = (c + vec4(0, 0, 0, sh)) * qt_Opacity;
 }

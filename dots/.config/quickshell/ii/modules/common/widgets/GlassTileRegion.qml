@@ -20,7 +20,7 @@ Region {
     property Instantiator _tileRegions: Instantiator {
         id: tileRegions
         model: root.active ? GlassTiles.bodiesFor(root.window) : []
-        delegate: BlurRegion {
+        delegate: SquircleRegion {
             required property var modelData
             target: modelData
         }
